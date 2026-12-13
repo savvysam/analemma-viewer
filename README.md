@@ -1,0 +1,19 @@
+# Analemma Viewer
+
+See the figure-8 (the **analemma**) that the sun traces in the sky when you look at the same clock time every day for a year, from any place on Earth.
+
+**Open it:** https://savvysam.github.io/analemma-viewer/
+
+## How to use it
+
+1. **Location:** type a city or street address and press Search (or use "Use my location").
+2. **Time of day:** the local clock time at that place.
+3. **Facing direction:** tap a compass direction (South is the default north of the equator).
+4. **Daylight saving:** off gives the clean figure-8; on shows how clock changes split it in two.
+5. Drag the **date slider** or press **Play** to watch the sun move around the 8.
+
+Everything lives in one file, `index.html`. To change the default place, colors, or view width, open it in a text editor and search for **EASY SETTINGS**.
+
+## Credits
+
+Sun positions by [Astronomy Engine](https://github.com/cosinekitty/astronomy). Time zones by [Luxon](https://moment.github.io/luxon/). Place search by [Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api) and [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org/) (© OpenStreetMap contributors).

@@ -1,0 +1,1711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563b8">
+<title>Analemma Viewer</title>
+<meta name="description" content="See the figure-8 (analemma) the sun traces in the sky when you look at the same clock time every day for a year, from any place on Earth.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* =========================================================
+     EASY SETTINGS: COLORS
+     Change any color below. Use a color name or a #hex code.
+     ========================================================= */
+  --sky-top: #2563b8;        /* sky straight overhead */
+  --sky-horizon: #bfe2f8;    /* sky just above the horizon */
+  --ground-top: #3b4b41;     /* ground right below the horizon */
+  --ground-bottom: #141c17;  /* ground at the bottom of the view */
+  --dot: #fff3c4;            /* one dot per day (sun's position) */
+  --dot-dst: #8ef0c6;        /* dots on daylight-saving days */
+  --dot-below: #b8c4be;      /* dots when the sun is below the horizon */
+  --season: #ff5c7a;         /* solstice and equinox markers */
+  --sun-core: #fffdf2;       /* big sun marker: center */
+  --sun-mid: #ffd447;        /* big sun marker: middle */
+  --sun-edge: #ff9214;       /* big sun marker: edge */
+  --accent: #1d5fd0;         /* buttons and highlights */
+  /* Page colors (light mode) */
+  --bg: #edf4fc;
+  --card: #ffffff;
+  --ink: #11223a;
+  --muted: #56677e;
+  --line: #d5e1ef;
+  --soft: #e4eefc;
+  --warn-bg: #fff4dc;
+  --warn-ink: #6b4200;
+  /* ========================================================= */
+  --radius: 18px;
+  --shadow: 0 1px 2px rgba(16, 40, 80, .06), 0 10px 30px rgba(16, 40, 80, .08);
+  --head-font: "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --body-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1422;
+    --card: #121e30;
+    --ink: #e8f0fb;
+    --muted: #a3b3c8;
+    --line: #26364d;
+    --soft: #1a2a44;
+    --accent: #5b9bff;
+    --warn-bg: #3a2c10;
+    --warn-ink: #ffdca0;
+    color-scheme: dark;
+  }
+  .band { background: linear-gradient(180deg, #1c4e98 0%, #20559f 60%, #1d3f72 100%); }
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 var(--body-font);
+  overflow-x: clip;
+}
+button, input { font: inherit; color: inherit; }
+.wrap {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+
+/* ---------- Header band ---------- */
+.band {
+  background: linear-gradient(180deg, var(--sky-top) 0%, #3d7fd0 60%, #6aa6e6 100%);
+  color: #fff;
+  padding-top: max(18px, env(safe-area-inset-top));
+  padding-bottom: 64px;
+}
+.head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+h1 {
+  font: 700 clamp(30px, 6vw, 44px)/1.05 var(--head-font);
+  margin: 0;
+  display: flex; align-items: center; gap: 12px;
+  letter-spacing: -0.01em;
+}
+h1 svg { width: 1.1em; height: 1.1em; flex: none; }
+.tagline { margin: 8px 0 0; font-size: 17px; opacity: .92; max-width: 60ch; }
+.help-btn {
+  background: rgba(255, 255, 255, .16);
+  border: 1.5px solid rgba(255, 255, 255, .55);
+  color: #fff;
+  border-radius: 999px;
+  min-height: 44px;
+  padding: 0 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.help-btn:hover { background: rgba(255, 255, 255, .26); }
+.help {
+  margin-top: 16px;
+  background: rgba(8, 25, 55, .35);
+  border: 1px solid rgba(255, 255, 255, .25);
+  border-radius: 14px;
+  padding: 14px 18px;
+  max-width: 760px;
+  font-size: 16px;
+}
+.help p { margin: 0 0 8px; }
+.help p:last-child { margin: 0; }
+
+main.wrap { margin-top: -44px; }
+/* Wide screens: settings on the left, sky on the right */
+@media (min-width: 1100px) {
+  .layout {
+    display: grid;
+    grid-template-columns: 370px minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+}
+
+/* ---------- Cards ---------- */
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px;
+  margin-bottom: 18px;
+}
+.controls {
+  display: grid;
+  gap: 18px 22px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 760px) and (max-width: 1099.98px) {
+  .controls { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr) minmax(0, 1fr); }
+  .loc { grid-column: 1 / -1; }
+}
+.lbl {
+  display: block;
+  font: 600 15px/1.2 var(--head-font);
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.hint { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+
+/* ---------- Inputs & buttons ---------- */
+input[type="search"], input[type="text"], input[type="time"], .manual input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  font-size: 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+input:focus-visible, button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.search { display: flex; gap: 8px; }
+.search input { flex: 1; }
+.primary {
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: 12px;
+  min-height: 48px;
+  padding: 0 20px;
+  font-weight: 700;
+  cursor: pointer;
+  flex: none;
+}
+.primary:disabled { opacity: .6; cursor: wait; }
+.chip {
+  background: var(--soft);
+  border: 1.5px solid transparent;
+  color: var(--ink);
+  border-radius: 999px;
+  min-height: 44px;
+  padding: 0 16px;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+}
+.chip:hover { border-color: var(--accent); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+.manual {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+  padding: 14px;
+  background: var(--soft);
+  border-radius: 14px;
+}
+.manual[hidden] { display: none; }
+.manual label { font-size: 14px; font-weight: 600; color: var(--muted); display: grid; gap: 4px; }
+.manual .wide, .manual .hint, .manual .primary { grid-column: 1 / -1; }
+
+.status { margin: 10px 0 0; font-size: 15px; min-height: 0; }
+.status:empty { display: none; }
+.status.warn { color: var(--warn-ink); background: var(--warn-bg); padding: 10px 12px; border-radius: 10px; }
+.results { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.results:empty { display: none; }
+.results button {
+  width: 100%;
+  text-align: left;
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  display: grid;
+  gap: 2px;
+  min-height: 48px;
+}
+.results button:hover { border-color: var(--accent); background: var(--soft); }
+.results strong { font-weight: 700; }
+.results span, .results small { color: var(--muted); font-size: 14px; }
+.attrib { font-size: 13px; color: var(--muted); margin: 4px 2px 0; }
+
+.place {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.place svg { width: 22px; height: 22px; flex: none; color: var(--accent); margin-top: 2px; }
+.place div { display: grid; gap: 1px; }
+.place strong { font-size: 17px; }
+.place span { font-size: 14px; color: var(--muted); }
+
+.quick { margin-top: 8px; }
+
+/* Compass rose of facing buttons */
+.rose {
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  grid-template-rows: repeat(3, 46px);
+  gap: 6px;
+}
+.rose button {
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  border-radius: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rose button:hover { border-color: var(--accent); }
+.rose button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.rose .you {
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1;
+}
+.rose .you svg { width: 22px; height: 22px; }
+
+/* Toggle switch */
+.switch { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; font-weight: 600; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch .track {
+  width: 54px; height: 32px; border-radius: 16px;
+  background: #b9c6d6; position: relative; flex: none;
+  transition: background .2s;
+}
+.switch .track::after {
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
+  transition: transform .2s;
+}
+.switch input:checked + .track { background: var(--accent); }
+.switch input:checked + .track::after { transform: translateX(22px); }
+.switch input:focus-visible + .track { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Sky view ---------- */
+.skyhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 12px; }
+h2 { font: 600 clamp(20px, 3.4vw, 26px)/1.15 var(--head-font); margin: 0; }
+.skyhead span { color: var(--muted); font-size: 15px; }
+.skywrap { width: 100%; }
+#sky {
+  display: block;
+  margin: 0 auto;
+  border-radius: 14px;
+  touch-action: pan-y;
+  background: var(--sky-top);
+}
+.msg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 15px;
+}
+.msg[hidden] { display: none; }
+.msg p { margin: 0; flex: 1 1 260px; }
+.msg.soft { background: var(--soft); color: var(--ink); }
+.msg .primary { min-height: 44px; }
+.legend {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.legend li { display: flex; align-items: center; gap: 7px; }
+.legend li[hidden] { display: none; }
+.legend svg { width: 18px; height: 18px; flex: none; }
+
+/* ---------- Date slider ---------- */
+.dates { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.daterow { display: flex; align-items: center; gap: 12px; }
+.play {
+  width: 56px; height: 56px; flex: none;
+  border-radius: 50%;
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+  display: grid; place-items: center;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(29, 95, 208, .35);
+}
+.play svg { width: 24px; height: 24px; }
+.slider { flex: 1; position: relative; }
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 48px;
+  background: transparent;
+  margin: 0;
+  cursor: pointer;
+}
+/* Track colors: winter blue, summer gold (flipped by the script for the Southern Hemisphere) */
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 10px; border-radius: 5px;
+  background: var(--track, linear-gradient(90deg, #9cc3f2, #ffd77a 50%, #9cc3f2));
+}
+input[type="range"]::-moz-range-track {
+  height: 10px; border-radius: 5px;
+  background: var(--track, linear-gradient(90deg, #9cc3f2, #ffd77a 50%, #9cc3f2));
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 32px; height: 32px; margin-top: -11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, var(--sun-core), var(--sun-mid) 55%, var(--sun-edge));
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .15), 0 0 14px rgba(255, 170, 30, .8);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, var(--sun-core), var(--sun-mid) 55%, var(--sun-edge));
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .15), 0 0 14px rgba(255, 170, 30, .8);
+}
+.ticks { position: relative; height: 18px; font-size: 12px; color: var(--muted); }
+.ticks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.ticks span::before {
+  content: ""; position: absolute; left: 50%; top: -6px; width: 1px; height: 5px; background: var(--line);
+}
+
+.readout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.tile { background: var(--soft); border-radius: 14px; padding: 12px 14px; display: grid; gap: 2px; align-content: start; }
+.tile .k { font-size: 13px; color: var(--muted); font-weight: 600; }
+.tile .v { font: 600 22px/1.2 var(--head-font); font-variant-numeric: tabular-nums; }
+.tile .s { font-size: 14px; color: var(--muted); }
+.tile .s:empty { display: none; }
+.tile.date .v { font-size: 20px; }
+.event { color: var(--season); font-weight: 700; }
+.fine { font-size: 14px; color: var(--muted); margin: 12px 0 0; }
+
+footer { color: var(--muted); font-size: 14px; padding-bottom: max(28px, env(safe-area-inset-bottom)); }
+footer a { color: var(--accent); }
+
+.fatal { background: var(--warn-bg); color: var(--warn-ink); padding: 16px; border-radius: 14px; font-weight: 600; }
+
+@media (max-width: 520px) {
+  .card { padding: 14px; border-radius: 16px; }
+  .skywrap { margin: 0 -14px; width: calc(100% + 28px); }
+  #sky { border-radius: 0; }
+  .search { flex-direction: column; }
+  .primary { width: 100%; }
+  .msg .primary { width: auto; }
+  .manual .primary { width: 100%; }
+  .tile .v { font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch .track, .switch .track::after { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h1>
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M16 15c-3.2-2.4-4.6-4.6-4.6-6.6a4.6 4.6 0 0 1 9.2 0c0 2-1.4 4.2-4.6 6.6zm0 0c4 2.7 6 5.4 6 8a6 6 0 0 1-12 0c0-2.6 2-5.3 6-8z" fill="none" stroke="#fff" stroke-width="2.2" stroke-dasharray="0.1 3.4" stroke-linecap="round"/>
+            <circle cx="22" cy="23" r="4" fill="#ffd447" stroke="#fff" stroke-width="1.5"/>
+          </svg>
+          Analemma Viewer
+        </h1>
+        <p class="tagline">Where the sun sits at the same clock time, every day for a year. The dots trace a figure-8.</p>
+      </div>
+      <button type="button" id="helpBtn" class="help-btn" aria-expanded="false" aria-controls="help">What am I looking at?</button>
+    </div>
+    <div id="help" class="help" hidden>
+      <p>Imagine standing in one spot and photographing the sun at the same clock time every day for a whole year. Each dot below is one of those photos, and together they trace a figure-8 called an <strong>analemma</strong>.</p>
+      <p>It is tall because Earth's tilt makes the sun ride higher in summer and lower in winter. It is wide because the sun runs up to about 16 minutes ahead of, or 14 minutes behind, our clocks at different times of year.</p>
+      <p>The big glowing sun shows the date picked on the slider. Press Play to watch it travel around the 8.</p>
+    </div>
+  </div>
+</header>
+
+<noscript><div class="wrap"><p class="fatal">This page needs JavaScript turned on.</p></div></noscript>
+<div class="wrap"><div id="fatal" class="fatal" hidden></div></div>
+<main class="wrap layout">
+
+  <!-- ===== Inputs ===== -->
+  <section class="card controls" aria-label="Settings">
+    <div class="loc">
+      <label class="lbl" for="q">Location</label>
+      <form id="searchForm" class="search" autocomplete="off">
+        <input id="q" type="search" placeholder="City or street address" enterkeyhint="search" autocomplete="off" spellcheck="false">
+        <button id="searchBtn" class="primary" type="submit">Search</button>
+      </form>
+      <div class="row">
+        <button type="button" id="geoBtn" class="chip">Use my location</button>
+        <button type="button" id="manualBtn" class="chip" aria-expanded="false" aria-controls="manual">Enter coordinates manually</button>
+      </div>
+      <div id="manual" class="manual" hidden>
+        <label>Latitude <input id="mLat" type="text" inputmode="decimal" placeholder="37.77"></label>
+        <label>Longitude <input id="mLon" type="text" inputmode="decimal" placeholder="-122.42"></label>
+        <label class="wide">Time zone (optional) <input id="mTz" type="text" list="tzList" placeholder="Leave blank to look it up, or type e.g. America/New_York" spellcheck="false" autocapitalize="off"></label>
+        <datalist id="tzList"></datalist>
+        <p class="hint">Use a minus sign for South latitudes and West longitudes.</p>
+        <button type="button" id="mGo" class="primary">Show this place</button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <ul id="results" class="results"></ul>
+      <p id="attrib" class="attrib" hidden>Search results © OpenStreetMap contributors</p>
+      <div class="place" aria-live="polite">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+        <div>
+          <strong id="pName">Loading…</strong>
+          <span id="pCoords"></span>
+          <span id="pTz"></span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <label class="lbl" for="time">Time of day</label>
+      <input id="time" type="time" value="12:00" step="60" required>
+      <div class="row quick">
+        <button type="button" class="chip" data-time="09:00">9 AM</button>
+        <button type="button" class="chip" data-time="12:00">Noon</button>
+        <button type="button" class="chip" data-time="15:00">3 PM</button>
+      </div>
+      <p class="hint">Clock time at the chosen place, not on your device.</p>
+    </div>
+
+    <div>
+      <span class="lbl" id="faceLbl">Facing direction</span>
+      <div class="rose" id="rose" role="group" aria-labelledby="faceLbl">
+        <button type="button" data-dir="NW" aria-pressed="false" aria-label="Northwest">NW</button>
+        <button type="button" data-dir="N" aria-pressed="false" aria-label="North">N</button>
+        <button type="button" data-dir="NE" aria-pressed="false" aria-label="Northeast">NE</button>
+        <button type="button" data-dir="W" aria-pressed="false" aria-label="West">W</button>
+        <div class="you" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.2" fill="currentColor"/><path d="M5.5 20c.6-4 3.1-6.5 6.5-6.5s5.9 2.5 6.5 6.5" fill="currentColor"/></svg>
+          you
+        </div>
+        <button type="button" data-dir="E" aria-pressed="false" aria-label="East">E</button>
+        <button type="button" data-dir="SW" aria-pressed="false" aria-label="Southwest">SW</button>
+        <button type="button" data-dir="S" aria-pressed="false" aria-label="South">S</button>
+        <button type="button" data-dir="SE" aria-pressed="false" aria-label="Southeast">SE</button>
+      </div>
+    </div>
+
+    <div>
+      <span class="lbl">Daylight saving time</span>
+      <label class="switch">
+        <input type="checkbox" id="dst" role="switch">
+        <span class="track" aria-hidden="true"></span>
+        <span id="dstText">Off: standard time all year</span>
+      </label>
+      <p id="dstNote" class="hint"></p>
+    </div>
+  </section>
+
+  <!-- ===== Sky view + date slider ===== -->
+  <section class="card" aria-label="Sky view">
+    <div class="skyhead">
+      <h2 id="skyTitle">Looking South at noon</h2>
+      <span id="skySub"></span>
+    </div>
+    <div id="skyWrap" class="skywrap">
+      <canvas id="sky" role="img" aria-label="Sky view"></canvas>
+    </div>
+
+    <div id="viewMsg" class="msg" hidden>
+      <p id="viewText"></p>
+      <button type="button" id="viewBtn" class="primary" hidden></button>
+    </div>
+    <p id="belowMsg" class="msg soft" hidden></p>
+
+    <ul class="legend">
+      <li><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="4" fill="var(--dot)" stroke="#6b5a2a" stroke-width="1"/></svg>Sun at your chosen time, one dot per day</li>
+      <li><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="#33465e" stroke-width="2"/></svg>1st of each month</li>
+      <li><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2l7 7-7 7-7-7z" fill="var(--season)" stroke="#fff" stroke-width="1.2"/></svg>Solstice or equinox</li>
+      <li><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="4" fill="#9aa7a1" opacity=".55"/></svg>Faded: sun below the horizon</li>
+      <li id="legendDst" hidden><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="4" fill="var(--dot-dst)" stroke="#2c6b52" stroke-width="1"/></svg>Daylight-saving days</li>
+    </ul>
+
+    <div class="dates">
+      <div class="daterow">
+        <button type="button" id="play" class="play" aria-label="Play through the year" aria-pressed="false">
+          <svg id="playIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
+        </button>
+        <div class="slider">
+          <input id="day" type="range" min="0" max="364" step="1" value="0" aria-label="Date">
+          <div class="ticks" id="ticks" aria-hidden="true"></div>
+        </div>
+        <button type="button" id="todayBtn" class="chip">Today</button>
+      </div>
+
+      <div class="readout">
+        <div class="tile date"><span class="k">Date</span><span class="v" id="rDate">–</span><span class="s event" id="rEvent"></span></div>
+        <div class="tile"><span class="k">Sun height</span><span class="v" id="rAlt">–</span><span class="s" id="rAltS"></span></div>
+        <div class="tile"><span class="k">Compass bearing</span><span class="v" id="rBear">–</span><span class="s" id="rBearS"></span></div>
+        <div class="tile"><span class="k">Sunrise</span><span class="v" id="rRise">–</span><span class="s" id="rRiseS"></span></div>
+        <div class="tile"><span class="k">Sunset</span><span class="v" id="rSet">–</span><span class="s" id="rSetS"></span></div>
+      </div>
+      <p class="fine" id="rFoot"></p>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>Sun positions: <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>, including the slight lift from the atmosphere that cameras see. Time zones: <a href="https://moment.github.io/luxon/">Luxon</a>.
+  Place search: <a href="https://open-meteo.com/en/docs/geocoding-api">Open-Meteo Geocoding</a> (GeoNames data) and
+  <a href="https://nominatim.openstreetmap.org/">OpenStreetMap Nominatim</a>, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
+  Address searches only run when you press Search, at most once per second.</p>
+</footer>
+
+<!-- Libraries from jsDelivr (pinned versions, with integrity checks) -->
+<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"
+        integrity="sha384-LTVHvxfbG3XHla4Lu0C0s9U18B2sBOuzJIeOoVHm2t05SOOORvMbBMEVjXrGau9g"
+        crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/luxon@3.7.2/build/global/luxon.min.js"
+        integrity="sha384-MPG/j0tMZel8D/wdSK2M2n+fUXFQ6lHE3r5wnJZ25xVC8KKtBOvT9BGMOmLfSxGT"
+        crossorigin="anonymous"></script>
+
+<script>
+'use strict';
+
+/* ==================================================================
+   EASY SETTINGS: change these values to customize the viewer.
+   (Colors are at the top of the <style> section.)
+   ================================================================== */
+const SETTINGS = {
+  // The place shown when the page first opens
+  defaultPlace: {
+    name: 'San Francisco, California, United States',
+    lat: 37.7749,
+    lon: -122.4194,
+    timeZone: 'America/Los_Angeles',   // a time zone name from the IANA list
+  },
+  defaultTime: '12:00',          // 24-hour clock, local time at the place
+  fieldOfViewDeg: 120,           // how wide the sky view is, in degrees
+  lowestAltitudeDeg: -15,        // how far below the horizon the view reaches
+  playSpeedDaysPerSecond: 20,    // speed of the Play animation
+  year: null,                    // null = the current year, or a year like 2027
+};
+
+/* ------------------------------------------------------------------
+   Constants and app state
+   ------------------------------------------------------------------ */
+const RAD = 180 / Math.PI;
+const TOP_ALT = 92;   // a little headroom above "straight up"
+const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const FACINGS = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
+const FACING_NAMES = { N: 'North', NE: 'Northeast', E: 'East', SE: 'Southeast', S: 'South', SW: 'Southwest', W: 'West', NW: 'Northwest' };
+const POINTS16 = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+const POINTS16_WORDS = ['north', 'north-northeast', 'northeast', 'east-northeast', 'east', 'east-southeast',
+  'southeast', 'south-southeast', 'south', 'south-southwest', 'southwest', 'west-southwest', 'west',
+  'west-northwest', 'northwest', 'north-northwest'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+let DateTime, FixedOffsetZone;   // filled in from Luxon when the page starts
+
+const state = {
+  place: null,     // { name, lat, lon, timeZone, tzEstimated }
+  observer: null,  // Astronomy Engine's description of where you stand
+  zone: null,      // { std, hasDst, stdName } for the place's time zone
+  year: 2026,
+  time: [12, 0],   // [hour, minute]
+  facing: 'S',
+  dst: false,
+  days: [],        // one entry per day of the year
+  events: [],      // solstices and equinoxes
+  dayIndex: 0,
+  playing: false,
+};
+
+const els = {};
+let view = { w: 0, h: 0, k: 1, dpr: 1 };
+let colors = {};
+
+/* ------------------------------------------------------------------
+   Small helpers
+   ------------------------------------------------------------------ */
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const norm360 = a => ((a % 360) + 360) % 360;
+const signedDiff = (a, b) => ((a - b + 540) % 360) - 180;   // from -180 to +180
+const point16 = b => Math.round(norm360(b) / 22.5) % 16;
+
+function fmtOffset(min) {
+  if (min === 0) return 'UTC';
+  const a = Math.abs(min), h = Math.floor(a / 60), m = a % 60;
+  return `UTC${min < 0 ? '−' : '+'}${h}${m ? ':' + String(m).padStart(2, '0') : ''}`;
+}
+const fmtCoord = (v, pos, neg) => `${Math.abs(v).toFixed(4)}° ${v >= 0 ? pos : neg}`;
+const fmtDeg = v => `${v.toFixed(1)}°`;
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function parseTime(str) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(str || '');
+  if (!m) return null;
+  const h = +m[1], min = +m[2];
+  return h < 24 && min < 60 ? [h, min] : null;
+}
+const hhmm = ([h, m]) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+const prettyTime = ([h, m]) => DateTime.fromObject({ hour: h, minute: m }).toFormat('h:mm a');
+
+function isValidZone(tz) {
+  try { return !!tz && DateTime.now().setZone(tz).isValid; } catch (e) { return false; }
+}
+
+/* ------------------------------------------------------------------
+   Time zones
+   ------------------------------------------------------------------ */
+// Works out a zone's standard offset (in minutes) and whether it uses daylight saving.
+function zoneInfo(timeZone, year) {
+  const offsets = [];
+  for (let m = 1; m <= 12; m++) {
+    offsets.push(DateTime.fromObject({ year, month: m, day: 1, hour: 12 }, { zone: timeZone }).offset);
+  }
+  const std = Math.min(...offsets);
+  const hasDst = offsets.some(o => o !== std);
+  const sample = DateTime.fromObject({ year, month: offsets.indexOf(std) + 1, day: 1, hour: 12 }, { zone: timeZone });
+  let stdName = sample.offsetNameLong || '';
+  if (!stdName || /^(UTC|GMT)[+−-]/.test(stdName)) stdName = fmtOffset(std);
+  return { std, hasDst, stdName };
+}
+
+const usingDst = () => state.dst && state.zone.hasDst;
+
+// The zone used for every clock time on the page.
+function displayZone() {
+  return usingDst() ? state.place.timeZone : FixedOffsetZone.instance(state.zone.std);
+}
+
+function zoneLabel() {
+  const z = state.zone;
+  if (usingDst()) return `local clock time, with daylight saving (${state.place.timeZone})`;
+  return z.stdName === fmtOffset(z.std) ? `${z.stdName}${z.hasDst ? ', all year' : ''}`
+    : `${z.stdName} (${fmtOffset(z.std)})${z.hasDst ? ', all year' : ''}`;
+}
+
+// Turns "this clock time on this date, at the chosen place" into an exact moment (UTC).
+function localToUtc(year, month, day, hour, minute) {
+  if (usingDst()) {
+    const t = DateTime.fromObject({ year, month, day, hour, minute }, { zone: state.place.timeZone });
+    return { ms: t.toMillis(), offset: t.offset };
+  }
+  const off = state.zone.std;
+  return { ms: Date.UTC(year, month - 1, day, hour, minute) - off * 60000, offset: off };
+}
+
+/* ------------------------------------------------------------------
+   Astronomy: Astronomy Engine does the real math
+   ------------------------------------------------------------------ */
+// Where the sun appears in the sky at one moment.
+// Astronomy Engine already gives a normal compass bearing (0° = N, 90° = E, 180° = S, 270° = W),
+// so no conversion is needed. (SunCalc, by contrast, measures azimuth from SOUTH toward west.)
+// 'normal' adds atmospheric refraction: the small lift near the horizon that a camera sees.
+function sunPosition(ms) {
+  const time = Astronomy.MakeTime(new Date(ms));
+  const eq = Astronomy.Equator(Astronomy.Body.Sun, time, state.observer, true, true);
+  const hor = Astronomy.Horizon(time, state.observer, eq.ra, eq.dec, 'normal');
+  return { alt: hor.altitude, bearing: norm360(hor.azimuth) };
+}
+
+function computeYear() {
+  const year = state.year;
+  state.zone = zoneInfo(state.place.timeZone, year);
+  const [h, m] = state.time;
+  const first = DateTime.utc(year, 1, 1);
+  const days = [];
+  for (let i = 0; i < first.daysInYear; i++) {
+    const d = first.plus({ days: i });
+    const { ms, offset } = localToUtc(year, d.month, d.day, h, m);
+    const pos = sunPosition(ms);
+    days.push({ i, month: d.month, day: d.day, ms, offset, alt: pos.alt, bearing: pos.bearing,
+      shifted: offset !== state.zone.std, event: null });
+  }
+  state.days = days;
+
+  // Exact moments of the solstices and equinoxes, then the local date each falls on
+  const seasons = Astronomy.Seasons(year);
+  const zone = displayZone();
+  state.events = [
+    { key: 'mar', name: 'March equinox', short: 'Equinox', ms: seasons.mar_equinox.date.getTime() },
+    { key: 'jun', name: 'June solstice', short: 'Solstice', ms: seasons.jun_solstice.date.getTime() },
+    { key: 'sep', name: 'September equinox', short: 'Equinox', ms: seasons.sep_equinox.date.getTime() },
+    { key: 'dec', name: 'December solstice', short: 'Solstice', ms: seasons.dec_solstice.date.getTime() },
+  ];
+  for (const ev of state.events) {
+    const local = DateTime.fromMillis(ev.ms, { zone });
+    const day = days.find(d => d.month === local.month && d.day === local.day);
+    ev.dayIndex = day ? day.i : -1;
+    if (day) day.event = ev;
+  }
+}
+
+function eventBlurb(ev) {
+  const lat = state.place.lat;
+  if (ev.key === 'mar' || ev.key === 'sep') return 'Day and night are about equal length';
+  if (Math.abs(lat) < 2) return '';
+  const longest = (ev.key === 'jun') === (lat > 0);
+  return longest ? 'Longest day of the year here' : 'Shortest day of the year here';
+}
+
+// Sunrise, sunset and solar noon for one day, using Astronomy Engine.
+function sunTimes(day) {
+  const zone = displayZone();
+  const obs = state.observer, Sun = Astronomy.Body.Sun;
+  const noon = DateTime.fromObject({ year: state.year, month: day.month, day: day.day, hour: 12 }, { zone });
+  // Solar noon: when the sun crosses the north-south line (hour angle 0), searching from 12 h before clock noon
+  const transit = Astronomy.SearchHourAngle(Sun, obs, 0, new Date(noon.toMillis() - 12 * 3600000), +1);
+  const rise = Astronomy.SearchRiseSet(Sun, obs, +1, transit.time, -0.6);   // search backward from solar noon
+  const set = Astronomy.SearchRiseSet(Sun, obs, -1, transit.time, +0.6);    // search forward from solar noon
+  // If there is no sunrise or sunset, the sun is either up all day or down all day
+  const polar = (!rise || !set) ? (transit.hor.altitude > 0 ? 'up' : 'down') : null;
+  return {
+    rise: rise ? rise.date.getTime() : NaN,
+    set: set ? set.date.getTime() : NaN,
+    solarNoon: transit.time.date.getTime(),
+    polar, zone, ref: noon,
+  };
+}
+
+function clockText(ms, zone, ref) {
+  const t = DateTime.fromMillis(ms, { zone });
+  let note = '';
+  if (!t.hasSame(ref, 'day')) note = t < ref ? 'the day before' : 'the next day';
+  return { text: t.toFormat('h:mm a'), note };
+}
+
+/* ------------------------------------------------------------------
+   What is in view, and what should we tell the user?
+   ------------------------------------------------------------------ */
+function circularMean(bearings) {
+  let s = 0, c = 0;
+  for (const b of bearings) { s += Math.sin(b / RAD); c += Math.cos(b / RAD); }
+  return norm360(Math.atan2(s, c) * RAD);
+}
+
+function analyze() {
+  const half = SETTINGS.fieldOfViewDeg / 2;
+  const low = SETTINGS.lowestAltitudeDeg;
+  const facingDeg = FACINGS[state.facing];
+  const above = state.days.filter(d => d.alt >= 0);
+  const countFor = deg => above.filter(d => Math.abs(signedDiff(d.bearing, deg)) <= half).length;
+  const counts = {};
+  for (const key in FACINGS) counts[key] = countFor(FACINGS[key]);
+  const meanBearing = above.length ? circularMean(above.map(d => d.bearing)) : facingDeg;
+  const max = Math.max(...Object.values(counts));
+  let best = state.facing;
+  if (counts[state.facing] < max) {
+    best = Object.keys(FACINGS)
+      .filter(key => counts[key] === max)
+      .sort((a, b) => Math.abs(signedDiff(FACINGS[a], meanBearing)) - Math.abs(signedDiff(FACINGS[b], meanBearing)))[0];
+  }
+  let offLeft = 0, offRight = 0;
+  for (const d of above) {
+    const off = signedDiff(d.bearing, facingDeg);
+    if (off < -half) offLeft++; else if (off > half) offRight++;
+  }
+  return {
+    above: above.length,
+    inView: counts[state.facing],
+    counts, best,
+    meanOff: signedDiff(meanBearing, facingDeg),
+    offLeft, offRight,
+    below: state.days.length - above.length,
+    farBelow: state.days.filter(d => d.alt < low).length,
+    maxAlt: Math.max(...state.days.map(d => d.alt)),
+  };
+}
+
+/* ------------------------------------------------------------------
+   Drawing the sky
+   ------------------------------------------------------------------ */
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = name => cs.getPropertyValue(name).trim();
+  colors = {
+    skyTop: v('--sky-top'), skyHorizon: v('--sky-horizon'),
+    groundTop: v('--ground-top'), groundBottom: v('--ground-bottom'),
+    dot: v('--dot'), dotDst: v('--dot-dst'), dotBelow: v('--dot-below'),
+    season: v('--season'), sunCore: v('--sun-core'), sunMid: v('--sun-mid'), sunEdge: v('--sun-edge'),
+  };
+}
+
+function resizeCanvas() {
+  const fov = SETTINGS.fieldOfViewDeg;
+  const range = TOP_ALT - SETTINGS.lowestAltitudeDeg;
+  const avail = els.skyWrap.clientWidth || 320;
+  const maxH = Math.max(280, window.innerHeight * 0.64);   // leave room for the date slider
+  const w = Math.floor(Math.min(avail, maxH * fov / range));
+  const h = Math.round(w * range / fov);
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const c = els.canvas;
+  c.style.width = w + 'px';
+  c.style.height = h + 'px';
+  c.width = Math.round(w * dpr);
+  c.height = Math.round(h * dpr);
+  view = { w, h, k: w / fov, dpr };
+}
+
+function strokeLine(ctx, x1, y1, x2, y2) {
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+}
+function dot(ctx, x, y, r) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+}
+function haloText(ctx, text, x, y, color, align) {
+  ctx.textAlign = align || 'center';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(6, 20, 45, 0.6)';
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+  // Return the space the text covers (for a middle baseline), so other labels can avoid it
+  const tw = ctx.measureText(text).width;
+  const m = /([\d.]+)px/.exec(ctx.font);
+  const size = m ? parseFloat(m[1]) : 12;
+  const x0 = ctx.textAlign === 'left' ? x : ctx.textAlign === 'right' ? x - tw : x - tw / 2;
+  return { x0: x0 - 1, y0: y - size * 0.6, x1: x0 + tw + 1, y1: y + size * 0.6 };
+}
+function roundRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+const boxesHit = (box, list) => list.some(b => b.x0 < box.x1 && box.x0 < b.x1 && b.y0 < box.y1 && box.y0 < b.y1);
+
+// Places a label next to a point. It tries spots close to the point first (preferring the
+// outward side of the figure-8) and skips spots that would cover other labels or the dots.
+function placeLabel(ctx, boxes, obstacles, text, px, py, nx, ny, fs, color) {
+  const tw = ctx.measureText(text).width, th = fs + 2;
+  const candidates = [];
+  const add = (dx, dy, dist, penalty) => {
+    const ax = px + dx * dist, ay = py + dy * dist;
+    let x0 = dx > 0.38 ? ax : dx < -0.38 ? ax - tw : ax - tw / 2;
+    let y0 = dy > 0.38 ? ay : dy < -0.38 ? ay - th : ay - th / 2;
+    x0 = clamp(x0, 2, view.w - tw - 2);
+    y0 = clamp(y0, 2, view.h - th - 2);
+    candidates.push({ x0: x0 - 1, y0, x1: x0 + tw + 1, y1: y0 + th, score: dist + penalty });
+  };
+  for (const dist of [7, 13, 21, 31, 43]) {
+    add(nx, ny, dist, 0);
+    add(-nx, -ny, dist, 8);
+    for (let a = 0; a < 8; a++) add(Math.cos(a * Math.PI / 4), Math.sin(a * Math.PI / 4), dist + 3, 5);
+  }
+  candidates.sort((a, b) => a.score - b.score);
+  const pick = candidates.find(b => !boxesHit(b, boxes) && !boxesHit(b, obstacles))
+            || candidates.find(b => !boxesHit(b, boxes));
+  if (!pick) return;
+  boxes.push(pick);
+  // A thin pointer line when the label had to move away from its dot
+  const qx = clamp(px, pick.x0, pick.x1), qy = clamp(py, pick.y0, pick.y1);
+  if (Math.hypot(qx - px, qy - py) > 14) {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.lineWidth = 1;
+    strokeLine(ctx, px, py, qx, qy);
+  }
+  ctx.textBaseline = 'middle';
+  haloText(ctx, text, pick.x0 + 1, (pick.y0 + pick.y1) / 2, color, 'left');
+}
+
+function drawSun(ctx, x, y, R, dim) {
+  ctx.save();
+  ctx.globalAlpha = dim ? 0.55 : 1;
+  const glow = ctx.createRadialGradient(x, y, R * 0.4, x, y, R * 3.2);
+  glow.addColorStop(0, 'rgba(255, 200, 60, 0.6)');
+  glow.addColorStop(1, 'rgba(255, 200, 60, 0)');
+  ctx.fillStyle = glow;
+  dot(ctx, x, y, R * 3.2);
+  const g = ctx.createRadialGradient(x - R * 0.3, y - R * 0.3, R * 0.1, x, y, R);
+  g.addColorStop(0, colors.sunCore);
+  g.addColorStop(0.55, colors.sunMid);
+  g.addColorStop(1, colors.sunEdge);
+  ctx.fillStyle = g;
+  dot(ctx, x, y, R);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+  ctx.stroke();
+  ctx.restore();
+}
+
+// A rounded tag at the edge of the view with an arrow pointing off-screen.
+function edgePill(ctx, side, y, text, kind) {
+  const fs = view.w < 520 ? 11.5 : 12.5;
+  ctx.font = `600 ${fs}px ${FONT}`;
+  const label = side === 'left' ? `◀ ${text}` : side === 'right' ? `${text} ▶` : `▼ ${text}`;
+  const tw = ctx.measureText(label).width, ph = fs + 13, pw = tw + 18;
+  const x0 = side === 'left' ? 6 : side === 'right' ? view.w - pw - 6 : (view.w - pw) / 2;
+  const y0 = clamp(y - ph / 2, 6, view.h - ph - 6);
+  roundRectPath(ctx, x0, y0, pw, ph, ph / 2);
+  ctx.fillStyle = kind === 'sun' ? colors.sunMid : 'rgba(8, 22, 46, 0.8)';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.stroke();
+  ctx.fillStyle = kind === 'sun' ? '#3a2300' : '#fff';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, x0 + 9, y0 + ph / 2 + 0.5);
+}
+
+function draw(info) {
+  const { w, h, k, dpr } = view;
+  if (!w || !state.days.length) return;
+  info = info || analyze();
+  const ctx = els.canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const half = SETTINGS.fieldOfViewDeg / 2;
+  const low = SETTINGS.lowestAltitudeDeg;
+  const facingDeg = FACINGS[state.facing];
+  const yOf = a => (TOP_ALT - a) * k;
+  const yH = yOf(0);
+  const small = w < 520;
+  const fs = small ? 11 : 12.5;
+
+  // 1. Sky and ground
+  let g = ctx.createLinearGradient(0, 0, 0, yH);
+  g.addColorStop(0, colors.skyTop);
+  g.addColorStop(1, colors.skyHorizon);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, yH);
+  g = ctx.createLinearGradient(0, yH, 0, h);
+  g.addColorStop(0, colors.groundTop);
+  g.addColorStop(1, colors.groundBottom);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, yH, w, h - yH);
+
+  const boxes = [];   // spaces already taken by text labels
+
+  // 2. Faint guide lines: compass directions (vertical) and altitude every 10° (horizontal)
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+  for (let j = 0; j < 16; j++) {
+    const off = signedDiff(j * 22.5, facingDeg);
+    if (Math.abs(off) > half) continue;
+    const x = Math.round(w / 2 + off * k) + 0.5;
+    strokeLine(ctx, x, 0, x, yH);
+  }
+  ctx.font = `${fs - 0.5}px ${FONT}`;
+  ctx.textBaseline = 'middle';
+  for (let a = 10; a <= 90; a += 10) {
+    const y = Math.round(yOf(a)) + 0.5;
+    ctx.strokeStyle = a === 90 ? 'rgba(255, 255, 255, 0.5)' : 'rgba(255, 255, 255, 0.25)';
+    ctx.setLineDash(a === 90 ? [] : [3, 5]);
+    strokeLine(ctx, 0, y, w, y);
+    ctx.setLineDash([]);
+    if (small && a % 20 === 0 && a !== 90) continue;   // fewer labels on small screens
+    boxes.push(haloText(ctx, a === 90 ? (small ? '90° up' : '90° straight up') : `${a}°`, 6, a === 90 ? y + fs * 0.75 : y - fs * 0.7,
+      'rgba(255, 255, 255, 0.92)', 'left'));
+  }
+
+  // 3. Horizon line and compass labels
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.lineWidth = 2;
+  strokeLine(ctx, 0, yH, w, yH);
+  for (let j = 0; j < 16; j++) {
+    const off = signedDiff(j * 22.5, facingDeg);
+    if (Math.abs(off) > half + 0.01) continue;
+    const x = w / 2 + off * k;
+    const level = j % 4 === 0 ? 0 : j % 2 === 0 ? 1 : 2;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = level === 0 ? 2 : 1;
+    strokeLine(ctx, x, yH, x, yH + (level === 0 ? 9 : level === 1 ? 7 : 4));
+    if (level === 2 && small) continue;
+    ctx.font = `${level === 0 ? '700 ' : level === 1 ? '600 ' : ''}${level === 0 ? fs + 3 : level === 1 ? fs + 0.5 : fs - 1}px ${FONT}`;
+    const align = x < 16 ? 'left' : x > w - 16 ? 'right' : 'center';
+    boxes.push(haloText(ctx, POINTS16[j], x, yH + (level === 0 ? 20 : 17), level === 2 ? 'rgba(255, 255, 255, 0.75)' : '#fff', align));
+  }
+  if (h - yH > 60) {
+    ctx.font = `italic ${fs - 0.5}px ${FONT}`;
+    boxes.push(haloText(ctx, 'below the horizon', 8, yH + (h - yH) * 0.7, 'rgba(255, 255, 255, 0.55)', 'left'));
+  }
+
+  // 4. The analemma: one dot per day
+  const pts = state.days.map(d => {
+    const off = signedDiff(d.bearing, facingDeg);
+    const inH = Math.abs(off) <= half;
+    return { d, off, x: w / 2 + off * k, y: yOf(d.alt), inH, vis: inH && d.alt >= low };
+  });
+  const r = clamp(k * 0.55, 1.7, 3.2);
+  const dstColors = usingDst();
+
+  ctx.globalAlpha = 0.45;
+  ctx.fillStyle = colors.dotBelow;
+  for (const p of pts) if (p.vis && p.d.alt < 0) dot(ctx, p.x, p.y, r);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(40, 25, 0, 0.4)';
+  for (const p of pts) if (p.vis && p.d.alt >= 0) dot(ctx, p.x, p.y, r + 0.9);
+  for (const p of pts) {
+    if (!p.vis || p.d.alt < 0) continue;
+    ctx.fillStyle = dstColors && p.d.shifted ? colors.dotDst : colors.dot;
+    dot(ctx, p.x, p.y, r);
+  }
+
+  // 5. Markers: 1st of each month (rings) and solstices/equinoxes (diamonds)
+  for (const p of pts) {
+    if (!p.vis || p.d.day !== 1) continue;
+    ctx.globalAlpha = p.d.alt < 0 ? 0.55 : 1;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r + 2.6, 0, Math.PI * 2);
+    ctx.lineWidth = 3.2; ctx.strokeStyle = 'rgba(10, 25, 50, 0.55)'; ctx.stroke();
+    ctx.lineWidth = 1.6; ctx.strokeStyle = '#fff'; ctx.stroke();
+  }
+  for (const ev of state.events) {
+    const p = pts[ev.dayIndex];
+    if (!p || !p.vis) continue;
+    const s = r + 4.5;
+    ctx.globalAlpha = p.d.alt < 0 ? 0.6 : 1;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y - s); ctx.lineTo(p.x + s, p.y); ctx.lineTo(p.x, p.y + s); ctx.lineTo(p.x - s, p.y);
+    ctx.closePath();
+    ctx.fillStyle = colors.season; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // 6. Labels, placed outward from the figure-8 so they don't sit on top of it
+  const visPts = pts.filter(p => p.vis);
+  let cx = w / 2, cy = yH / 2;
+  if (visPts.length) {
+    cx = visPts.reduce((s, p) => s + p.x, 0) / visPts.length;
+    cy = visPts.reduce((s, p) => s + p.y, 0) / visPts.length;
+  }
+  const n = pts.length;
+  const normalAt = i => {
+    const a = pts[(i - 3 + n) % n], b = pts[(i + 3) % n], p = pts[i];
+    let nx = p.x - cx, ny = p.y - cy;
+    const tx = b.x - a.x, ty = b.y - a.y, len = Math.hypot(tx, ty);
+    if (len > 1e-6 && len < w * 0.3) {
+      let ux = -ty / len, uy = tx / len;
+      if (ux * (p.x - cx) + uy * (p.y - cy) < 0) { ux = -ux; uy = -uy; }
+      nx = ux; ny = uy;
+    }
+    const l = Math.hypot(nx, ny);
+    return l < 1e-6 ? [1, 0] : [nx / l, ny / l];
+  };
+  const obstacles = visPts.map(p => ({ x0: p.x - r - 1, y0: p.y - r - 1, x1: p.x + r + 1, y1: p.y + r + 1 }));
+  ctx.font = `700 ${fs}px ${FONT}`;
+  for (const ev of state.events) {
+    const p = pts[ev.dayIndex];
+    if (!p || !p.vis) continue;
+    const [nx, ny] = normalAt(ev.dayIndex);
+    placeLabel(ctx, boxes, obstacles, small ? ev.short : ev.name, p.x, p.y, nx, ny, fs, '#ffd3dc');
+  }
+  ctx.font = `600 ${fs}px ${FONT}`;
+  for (const p of pts) {
+    if (!p.vis || p.d.day !== 1) continue;
+    const [nx, ny] = normalAt(p.d.i);
+    placeLabel(ctx, boxes, obstacles, MONTHS[p.d.month - 1] + (small ? '' : ' 1'), p.x, p.y, nx, ny, fs, '#ffffff');
+  }
+
+  // 7. Arrows at the edges for parts of the figure-8 (or the sun) that are out of view
+  const yMin = yOf(86), yMax = h - 20;
+  const pills = [];
+  const offPts = pts.filter(p => !p.inH && p.d.alt >= 0);
+  if (offPts.length) {
+    const behind = info.inView === 0 && Math.abs(info.meanOff) > 135;
+    const groups = behind
+      ? [{ side: info.meanOff < 0 ? 'left' : 'right', list: offPts, text: 'figure-8 is behind you' }]
+      : [
+          { side: 'left', list: offPts.filter(p => p.off < 0) },
+          { side: 'right', list: offPts.filter(p => p.off > 0) },
+        ];
+    for (const grp of groups) {
+      if (!grp.list.length) continue;
+      const ys = grp.list.map(p => p.y).sort((a, b) => a - b);
+      const text = grp.text || (info.inView === 0 ? 'figure-8 is this way' : 'more this way');
+      pills.push({ side: grp.side, y: clamp(ys[Math.floor(ys.length / 2)], yMin, yMax), text, kind: 'fig' });
+    }
+  }
+  const farBelowInView = pts.filter(p => p.inH && p.d.alt < low).length;
+  if (farBelowInView && info.above > 0) {
+    pills.push({ side: 'bottom', y: h, text: `${plural(farBelowInView, 'day')} far below the horizon`, kind: 'fig' });
+  }
+
+  // 8. The big sun marker for the date on the slider
+  const sel = pts[state.dayIndex];
+  if (sel && sel.vis) {
+    const R = clamp(k * 1.9, 9, 14);
+    drawSun(ctx, sel.x, sel.y, R, sel.d.alt < 0);
+    // Small date tag beside the sun, only where it will not cover a label
+    ctx.font = `700 ${fs}px ${FONT}`;
+    ctx.textBaseline = 'middle';
+    const tag = `${MONTHS[sel.d.month - 1]} ${sel.d.day}`;
+    const tw = ctx.measureText(tag).width, th = fs + 2;
+    const ty = clamp(sel.y, th, h - th);
+    const spots = [
+      { x0: sel.x + R + 6, y0: ty - th / 2, x1: sel.x + R + 6 + tw, y1: ty + th / 2 },
+      { x0: sel.x - R - 6 - tw, y0: ty - th / 2, x1: sel.x - R - 6, y1: ty + th / 2 },
+    ].filter(b => b.x0 > 2 && b.x1 < w - 2);
+    const spot = spots.find(b => !boxesHit(b, boxes));
+    if (spot) haloText(ctx, tag, spot.x0, ty, '#fff6cf', 'left');
+  } else if (sel) {
+    if (!sel.inH) pills.push({ side: sel.off < 0 ? 'left' : 'right', y: clamp(sel.y, yMin, yMax), text: 'sun', kind: 'sun' });
+    else pills.push({ side: 'bottom', y: h, text: 'sun is far below', kind: 'sun' });
+  }
+
+  // Spread out pills on the same edge so they don't overlap
+  const pillGap = (small ? 11.5 : 12.5) + 19;
+  for (const side of ['left', 'right', 'bottom']) {
+    const list = pills.filter(p => p.side === side);
+    if (side === 'bottom') {
+      list.forEach((p, i) => { p.y = h - 6 - (small ? 12 : 13) - i * pillGap; });
+    } else {
+      list.sort((a, b) => a.y - b.y);
+      for (let i = 1; i < list.length; i++) {
+        if (list[i].y - list[i - 1].y < pillGap) list[i].y = list[i - 1].y + pillGap;
+      }
+    }
+    list.forEach(p => edgePill(ctx, p.side, p.y, p.text, p.kind));
+  }
+}
+
+/* ------------------------------------------------------------------
+   Messages, readout and other page text
+   ------------------------------------------------------------------ */
+function updateMessages(info) {
+  let text = '', btn = null;
+  if (info.above === 0) {
+    text = 'At this clock time the sun is below the horizon every day of the year: it is night. Try a time closer to midday.';
+    btn = { label: 'Try noon', act: () => setTime([12, 0]) };
+  } else if (info.inView < info.above) {
+    const better = info.best !== state.facing && info.counts[info.best] > info.inView;
+    const name = FACING_NAMES[info.best];
+    if (better) {
+      if (info.inView === 0) {
+        text = Math.abs(info.meanOff) > 100
+          ? `The sun is behind you at this time. Try facing ${name}.`
+          : `The sun is off to your ${info.meanOff < 0 ? 'left' : 'right'} at this time. Try facing ${name}.`;
+      } else {
+        text = `Part of the figure-8 is out of view, off to your ${info.offRight >= info.offLeft ? 'right' : 'left'}. Try facing ${name}.`;
+      }
+      btn = { label: `Face ${name}`, act: () => setFacing(info.best) };
+    } else if (info.inView >= info.above * 0.9) {
+      text = `Almost all of the figure-8 fits. ${plural(info.above - info.inView, 'day')} ${info.above - info.inView === 1 ? 'is' : 'are'} just past the edge (see the tag at the side).`;
+    } else if (info.maxAlt > 65) {
+      text = 'Here the sun passes almost straight overhead, so the figure-8 wraps over your head and cannot fit in one view. Try a time 2 to 3 hours before or after noon to see the whole shape.';
+      if (state.time[0] >= 10 && state.time[0] <= 14) btn = { label: 'Try 9 AM', act: () => setTime([9, 0]) };
+    } else {
+      text = 'The figure-8 is wider than this view at this time. The tags at the edges point to the rest of it.';
+    }
+  }
+  els.viewMsg.hidden = !text;
+  els.viewText.textContent = text;
+  els.viewBtn.hidden = !btn;
+  if (btn) {
+    els.viewBtn.textContent = btn.label;
+    els.viewBtn.onclick = btn.act;
+  }
+
+  if (info.below > 0 && info.above > 0) {
+    let t = `On ${plural(info.below, 'day')} of the year the sun is below the horizon at this time. Those dots are faded.`;
+    if (info.farBelow) t += ` (${info.farBelow} of them are too far down to show.)`;
+    els.belowMsg.textContent = t;
+    els.belowMsg.hidden = false;
+  } else {
+    els.belowMsg.hidden = true;
+  }
+}
+
+function updateHeadings() {
+  els.skyTitle.textContent = `Looking ${FACING_NAMES[state.facing]} at ${prettyTime(state.time)}`;
+  els.skySub.textContent = `${state.place.name.split(',')[0]} · ${usingDst() ? 'with daylight saving' : 'standard time'} · ${state.year}`;
+}
+
+function updateDstUi() {
+  els.dstText.textContent = state.dst ? 'On: follow local daylight saving rules' : 'Off: standard time all year';
+  let note;
+  if (!state.dst) note = 'Gives the clean figure-8 you see in real analemma photos.';
+  else if (state.zone.hasDst) note = 'Clocks jump 1 hour for part of the year, so those days\' dots (green) shift sideways and the figure-8 splits into two pieces.';
+  else note = 'This place does not use daylight saving time, so the figure-8 stays whole.';
+  els.dstNote.textContent = note;
+  els.legendDst.hidden = !usingDst();
+}
+
+function renderPlaceInfo() {
+  const p = state.place, z = state.zone;
+  els.pName.textContent = p.name;
+  els.pCoords.textContent = `${fmtCoord(p.lat, 'N', 'S')}, ${fmtCoord(p.lon, 'E', 'W')}`;
+  const tzName = p.tzEstimated ? `${p.timeZone} (estimated from longitude, may be off)` : p.timeZone;
+  els.pTz.textContent = `Time zone: ${tzName} · standard time ${fmtOffset(z.std)}${z.hasDst ? ' · uses daylight saving' : ''}`;
+}
+
+function buildTicks() {
+  const n = state.days.length;
+  const half = 16;   // half the slider thumb width, so ticks line up with the thumb
+  els.ticks.innerHTML = '';
+  state.days.filter(d => d.day === 1).forEach(d => {
+    const s = document.createElement('span');
+    s.textContent = view.w < 520 ? MONTHS[d.month - 1][0] : MONTHS[d.month - 1];
+    s.style.left = `calc(${half}px + (100% - ${half * 2}px) * ${d.i / (n - 1)})`;
+    els.ticks.appendChild(s);
+  });
+}
+
+function updateReadout() {
+  const day = state.days[state.dayIndex];
+  if (!day) return;
+  const zone = displayZone();
+  const date = DateTime.fromObject({ year: state.year, month: day.month, day: day.day }, { zone });
+  els.rDate.textContent = date.toFormat('ccc, LLL d');
+  els.rEvent.textContent = day.event ? `${day.event.name}${eventBlurb(day.event) ? ': ' + eventBlurb(day.event) : ''}` : '';
+
+  els.rAlt.textContent = fmtDeg(Math.abs(day.alt));
+  els.rAltS.textContent = day.alt >= 0 ? 'above the horizon' : 'below the horizon';
+  const pIdx = point16(day.bearing);
+  els.rBear.textContent = `${fmtDeg(day.bearing)} ${POINTS16[pIdx]}`;
+  els.rBearS.textContent = `toward the ${POINTS16_WORDS[pIdx]}`;
+
+  const t = sunTimes(day);
+  const why = t.polar === 'up' ? 'Sun up all day (midnight sun)' : 'Sun down all day (polar night)';
+  const showTime = (ms, valueEl, noteEl) => {
+    if (isFinite(ms)) {
+      const c = clockText(ms, zone, t.ref);
+      valueEl.textContent = c.text;
+      noteEl.textContent = c.note;
+    } else {
+      valueEl.textContent = 'None';
+      noteEl.textContent = why;
+    }
+  };
+  showTime(t.rise, els.rRise, els.rRiseS);
+  showTime(t.set, els.rSet, els.rSetS);
+  const bits = [`Times shown in ${zoneLabel()}`];
+  bits.push(`Solar noon (sun highest): ${clockText(t.solarNoon, zone, t.ref).text}`);
+  if (isFinite(t.rise) && isFinite(t.set)) {
+    const mins = Math.round((t.set - t.rise) / 60000);
+    bits.push(`Daylight: ${Math.floor(mins / 60)} h ${mins % 60} min`);
+  }
+  els.rFoot.textContent = bits.join(' · ');
+
+  const dateText = date.toFormat('LLLL d, yyyy');
+  els.slider.setAttribute('aria-valuetext', dateText);
+  els.canvas.setAttribute('aria-label',
+    `Sky view looking ${FACING_NAMES[state.facing]}. Each dot is the sun at ${prettyTime(state.time)} on one day of ${state.year}. ` +
+    `On ${dateText} the sun is ${fmtDeg(Math.abs(day.alt))} ${day.alt >= 0 ? 'above' : 'below'} the horizon, toward the ${POINTS16_WORDS[pIdx]}.`);
+}
+
+/* ------------------------------------------------------------------
+   Updating everything
+   ------------------------------------------------------------------ */
+function render() {
+  const info = analyze();
+  draw(info);
+  updateMessages(info);
+  updateHeadings();
+  updateReadout();
+}
+
+function recompute() {
+  computeYear();
+  state.dayIndex = clamp(state.dayIndex, 0, state.days.length - 1);
+  els.slider.max = String(state.days.length - 1);
+  els.slider.value = String(state.dayIndex);
+  buildTicks();
+  updateDstUi();
+  renderPlaceInfo();
+  render();
+}
+
+function setPlace(place) {
+  let tz = place.timeZone, estimated = !!place.tzEstimated;
+  if (!isValidZone(tz)) { tz = estimateZone(place.lon); estimated = true; }
+  state.place = { name: place.name, lat: place.lat, lon: place.lon, timeZone: tz, tzEstimated: estimated };
+  state.observer = new Astronomy.Observer(place.lat, place.lon, 0);
+  state.facing = place.lat >= 0 ? 'S' : 'N';   // default: face the equator
+  updateFacingButtons();
+  // Slider colors: summer (gold) in the middle of the year up north, at the ends down south
+  const blue = '#9cc3f2', gold = '#ffd77a';
+  els.slider.style.setProperty('--track', Math.abs(place.lat) < 10
+    ? `linear-gradient(90deg, ${blue}, #c3dbf7 50%, ${blue})`
+    : place.lat > 0 ? `linear-gradient(90deg, ${blue}, ${gold} 50%, ${blue})`
+    : `linear-gradient(90deg, ${gold}, ${blue} 50%, ${gold})`);
+  recompute();
+}
+
+function setFacing(dir) {
+  state.facing = dir;
+  updateFacingButtons();
+  render();
+}
+
+function updateFacingButtons() {
+  els.rose.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dir === state.facing)));
+}
+
+function setTime(t) {
+  state.time = t;
+  els.time.value = hhmm(t);
+  recompute();
+}
+
+function setDay(i) {
+  state.dayIndex = i;
+  els.slider.value = String(i);
+  draw();
+  updateReadout();
+}
+
+function todayIndex() {
+  const now = DateTime.now().setZone(state.place.timeZone);
+  return now.year === state.year ? now.ordinal - 1 : 0;
+}
+
+/* Play / pause animation */
+let lastFrame = 0, carry = 0;
+function frame(t) {
+  if (!state.playing) return;
+  if (lastFrame) carry += (t - lastFrame) / 1000 * SETTINGS.playSpeedDaysPerSecond;
+  lastFrame = t;
+  if (carry >= 1) {
+    const step = Math.floor(carry);
+    carry -= step;
+    setDay((state.dayIndex + step) % state.days.length);
+  }
+  requestAnimationFrame(frame);
+}
+function setPlaying(on) {
+  state.playing = on;
+  lastFrame = 0; carry = 0;
+  els.play.setAttribute('aria-pressed', String(on));
+  els.play.setAttribute('aria-label', on ? 'Pause' : 'Play through the year');
+  els.playIcon.innerHTML = on
+    ? '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/>'
+    : '<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>';
+  if (on) requestAnimationFrame(frame);
+}
+
+/* ------------------------------------------------------------------
+   Location search
+   ------------------------------------------------------------------ */
+function setStatus(text, warn) {
+  els.status.textContent = text || '';
+  els.status.classList.toggle('warn', !!warn);
+}
+
+async function fetchJSON(url) {
+  const r = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+// Nominatim rule: at most 1 request per second. Requests wait in line.
+let nominatimLine = Promise.resolve(), nominatimLast = 0;
+const nominatimCache = new Map();
+function nominatim(url) {
+  if (nominatimCache.has(url)) return Promise.resolve(nominatimCache.get(url));
+  const job = nominatimLine.then(async () => {
+    const wait = nominatimLast + 1100 - Date.now();
+    if (wait > 0) await sleep(wait);
+    nominatimLast = Date.now();
+    const data = await fetchJSON(url);
+    nominatimCache.set(url, data);
+    return data;
+  });
+  nominatimLine = job.catch(() => {});
+  return job;
+}
+
+const COUNTRY_ALIASES = { usa: 'us', 'u.s.': 'us', 'u.s.a.': 'us', america: 'us', uk: 'gb', 'u.k.': 'gb', england: 'gb', scotland: 'gb', wales: 'gb' };
+
+// City names: Open-Meteo Geocoding (gives the time zone too)
+async function searchCities(query) {
+  const parts = query.split(',').map(s => s.trim()).filter(Boolean);
+  const name = parts[0];
+  if (!name || name.length < 2) return [];
+  const extras = parts.slice(1).map(s => s.toLowerCase());
+  const data = await fetchJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=10&language=en&format=json`);
+  let list = data.results || [];
+  if (extras.length) {
+    list = list.filter(r => extras.every(x => {
+      const code = COUNTRY_ALIASES[x] || x;
+      return [r.admin1, r.admin2, r.admin3, r.country].some(f => f && f.toLowerCase().includes(x))
+        || (r.country_code && r.country_code.toLowerCase() === code);
+    }));
+  }
+  return list.map(r => ({
+    title: r.name,
+    detail: [r.admin1, r.country].filter(Boolean).join(', '),
+    lat: r.latitude, lon: r.longitude,
+    timeZone: r.timezone || null,
+    source: 'Open-Meteo',
+  }));
+}
+
+// Street addresses: OpenStreetMap Nominatim (no time zone, so we look that up after)
+async function searchAddresses(query) {
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=en&q=${encodeURIComponent(query)}`;
+  const data = await nominatim(url);
+  return (data || []).map(r => {
+    const parts = String(r.display_name || '').split(',').map(s => s.trim()).filter(Boolean);
+    const take = /^\d+[a-z]?$/i.test(parts[0] || '') ? 2 : 1;   // keep house number with street
+    return {
+      title: parts.slice(0, take).join(' '),
+      detail: parts.slice(take).join(', '),
+      lat: +r.lat, lon: +r.lon,
+      timeZone: null,
+      source: 'OpenStreetMap',
+    };
+  });
+}
+
+function estimateZone(lon) {
+  const h = Math.round(lon / 15);
+  return h === 0 ? 'UTC' : `UTC${h > 0 ? '+' : ''}${h}`;
+}
+
+// Finds the time zone for any coordinates (Open-Meteo), or estimates it from longitude.
+async function lookupTimeZone(lat, lon) {
+  try {
+    const data = await fetchJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&timezone=auto&forecast_days=1`);
+    if (data.timezone && isValidZone(data.timezone)) return { timeZone: data.timezone, estimated: false };
+  } catch (e) { /* fall through to the estimate */ }
+  return { timeZone: estimateZone(lon), estimated: true };
+}
+
+function parseCoords(text) {
+  const m = /^\s*(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(text);
+  if (!m) return null;
+  const lat = +m[1], lon = +m[2];
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
+}
+
+function clearResults() {
+  els.results.innerHTML = '';
+  els.attrib.hidden = true;
+}
+
+function showResults(list) {
+  clearResults();
+  for (const r of list) {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    const title = document.createElement('strong');
+    title.textContent = r.title;
+    const detail = document.createElement('span');
+    detail.textContent = r.detail;
+    const coords = document.createElement('small');
+    coords.textContent = `${fmtCoord(r.lat, 'N', 'S')}, ${fmtCoord(r.lon, 'E', 'W')}`;
+    b.append(title, detail, coords);
+    b.addEventListener('click', () => choosePlace(r));
+    li.appendChild(b);
+    els.results.appendChild(li);
+  }
+  els.attrib.hidden = !list.some(r => r.source === 'OpenStreetMap');
+}
+
+async function choosePlace(r) {
+  clearResults();
+  let timeZone = r.timeZone, estimated = false;
+  if (!isValidZone(timeZone)) {
+    setStatus('Looking up the time zone…');
+    ({ timeZone, estimated } = await lookupTimeZone(r.lat, r.lon));
+  }
+  setStatus('');
+  const name = [r.title, r.detail].filter(Boolean).join(', ');
+  els.q.value = name;
+  setPlace({ name, lat: r.lat, lon: r.lon, timeZone, tzEstimated: estimated });
+}
+
+let searching = false;
+async function doSearch(query) {
+  query = query.trim();
+  clearResults();
+  if (!query) { setStatus('Type a city or a street address first.', true); return; }
+  const coords = parseCoords(query);
+  if (coords) {
+    await choosePlace({ title: 'Custom location', detail: '', ...coords, timeZone: null });
+    return;
+  }
+  if (searching) return;
+  searching = true;
+  els.searchBtn.disabled = true;
+  setStatus('Searching…');
+  try {
+    const failed = new Set();
+    const attempt = async fn => { try { return await fn(query); } catch (e) { failed.add(fn); return []; } };
+    const looksLikeAddress = /\d/.test(query);
+    let list = await attempt(looksLikeAddress ? searchAddresses : searchCities);
+    if (!list.length) list = await attempt(looksLikeAddress ? searchCities : searchAddresses);
+    const seen = new Set();
+    list = list.filter(r => {
+      const key = `${r.title}|${r.detail}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 8);
+
+    if (!list.length) {
+      let msg = 'No matches found. Try adding the state or country (like "Paris, France"), or enter coordinates manually.';
+      if (failed.size === 2) msg = 'Could not reach the place-search services. Check your internet connection, or use "Enter coordinates manually".';
+      else if (failed.has(searchAddresses)) msg = 'The street-address search (OpenStreetMap) did not answer just now. Try only the city name, wait a moment and try again, or use "Enter coordinates manually".';
+      setStatus(msg, true);
+    } else if (list.length === 1) {
+      await choosePlace(list[0]);
+    } else {
+      setStatus(`Found ${list.length} matches. Pick one:`);
+      showResults(list);
+    }
+  } finally {
+    searching = false;
+    els.searchBtn.disabled = false;
+  }
+}
+
+function useMyLocation() {
+  clearResults();
+  if (!navigator.geolocation) {
+    setStatus('This browser cannot share your location. Search for your city instead.', true);
+    return;
+  }
+  setStatus('Finding your location… (your browser may ask for permission)');
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const lat = +pos.coords.latitude.toFixed(3), lon = +pos.coords.longitude.toFixed(3);
+    setStatus('Looking up the place name and time zone…');
+    const [tz, nameData] = await Promise.all([
+      lookupTimeZone(lat, lon),
+      nominatim(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=${lat}&lon=${lon}`).catch(() => null),
+    ]);
+    let name = 'My location';
+    if (nameData && nameData.address) {
+      const a = nameData.address;
+      const town = a.city || a.town || a.village || a.municipality || a.county;
+      const bits = [town, a.state, a.country].filter(Boolean);
+      if (bits.length) name = `My location (near ${bits.join(', ')})`;
+    }
+    setStatus('');
+    setPlace({ name, lat, lon, timeZone: tz.timeZone, tzEstimated: tz.estimated });
+  }, err => {
+    const msg = err.code === 1
+      ? 'Location permission was turned down. You can search for your city instead.'
+      : 'Could not get your location. Search for your city, or enter coordinates manually.';
+    setStatus(msg, true);
+  }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+}
+
+async function applyManual() {
+  clearResults();
+  const lat = parseFloat(els.mLat.value.replace(',', '.'));
+  const lon = parseFloat(els.mLon.value.replace(',', '.'));
+  if (!isFinite(lat) || lat < -90 || lat > 90) { setStatus('Latitude must be a number from -90 to 90.', true); return; }
+  if (!isFinite(lon) || lon < -180 || lon > 180) { setStatus('Longitude must be a number from -180 to 180.', true); return; }
+  let tz = els.mTz.value.trim(), estimated = false;
+  if (tz && !isValidZone(tz)) {
+    setStatus('That time zone name is not recognized. Use a name like America/New_York, or leave it blank.', true);
+    return;
+  }
+  if (!tz) {
+    setStatus('Looking up the time zone…');
+    ({ timeZone: tz, estimated } = await lookupTimeZone(lat, lon));
+  }
+  setStatus('');
+  setPlace({ name: `Custom location (${lat.toFixed(2)}, ${lon.toFixed(2)})`, lat, lon, timeZone: tz, tzEstimated: estimated });
+}
+
+/* ------------------------------------------------------------------
+   Start-up
+   ------------------------------------------------------------------ */
+function init() {
+  ['fatal', 'helpBtn', 'help', 'searchForm', 'q', 'searchBtn', 'geoBtn', 'manualBtn', 'manual', 'mLat', 'mLon', 'mTz',
+   'tzList', 'mGo', 'status', 'results', 'attrib', 'pName', 'pCoords', 'pTz', 'time', 'rose', 'dst', 'dstText',
+   'dstNote', 'skyTitle', 'skySub', 'skyWrap', 'viewMsg', 'viewText', 'viewBtn', 'belowMsg', 'legendDst', 'play',
+   'playIcon', 'ticks', 'todayBtn', 'rDate', 'rEvent', 'rAlt', 'rAltS', 'rBear', 'rBearS', 'rRise', 'rRiseS',
+   'rSet', 'rSetS', 'rFoot'].forEach(id => { els[id] = document.getElementById(id); });
+  els.canvas = document.getElementById('sky');
+  els.slider = document.getElementById('day');
+
+  if (!window.Astronomy || !window.luxon) {
+    els.fatal.textContent = 'The astronomy tools could not load. This page needs an internet connection: check it and reload the page.';
+    els.fatal.hidden = false;
+    return;
+  }
+  ({ DateTime, FixedOffsetZone } = luxon);
+  luxon.Settings.defaultLocale = 'en-US';
+
+  state.year = SETTINGS.year || new Date().getFullYear();
+  state.time = parseTime(SETTINGS.defaultTime) || [12, 0];
+  els.time.value = hhmm(state.time);
+
+  // Wire up the controls
+  els.helpBtn.addEventListener('click', () => {
+    const open = els.help.hidden;
+    els.help.hidden = !open;
+    els.helpBtn.setAttribute('aria-expanded', String(open));
+  });
+  els.searchForm.addEventListener('submit', e => { e.preventDefault(); doSearch(els.q.value); });
+  els.geoBtn.addEventListener('click', useMyLocation);
+  els.manualBtn.addEventListener('click', () => {
+    const open = els.manual.hidden;
+    els.manual.hidden = !open;
+    els.manualBtn.setAttribute('aria-expanded', String(open));
+    if (open && !els.tzList.children.length && Intl.supportedValuesOf) {
+      els.tzList.innerHTML = Intl.supportedValuesOf('timeZone').map(z => `<option value="${z}">`).join('');
+    }
+    if (open) els.mLat.focus();
+  });
+  els.mGo.addEventListener('click', applyManual);
+  els.time.addEventListener('change', () => {
+    const t = parseTime(els.time.value);
+    if (t) setTime(t);
+  });
+  document.querySelectorAll('[data-time]').forEach(b => b.addEventListener('click', () => setTime(parseTime(b.dataset.time))));
+  els.rose.querySelectorAll('button').forEach(b => b.addEventListener('click', () => setFacing(b.dataset.dir)));
+  els.dst.addEventListener('change', () => { state.dst = els.dst.checked; recompute(); });
+  els.slider.addEventListener('input', () => setDay(+els.slider.value));
+  els.play.addEventListener('click', () => setPlaying(!state.playing));
+  els.todayBtn.addEventListener('click', () => setDay(todayIndex()));
+
+  // Redraw when the window size changes
+  let resizeQueued = false;
+  const onResize = () => {
+    if (resizeQueued) return;
+    resizeQueued = true;
+    requestAnimationFrame(() => {
+      resizeQueued = false;
+      const before = view.w;
+      resizeCanvas();
+      if ((before < 520) !== (view.w < 520)) buildTicks();
+      draw();
+    });
+  };
+  window.addEventListener('resize', onResize);
+  if (window.ResizeObserver) new ResizeObserver(onResize).observe(els.skyWrap);
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', () => { readColors(); draw(); });
+  }
+
+  readColors();
+  resizeCanvas();
+  setPlace(SETTINGS.defaultPlace);
+  setDay(todayIndex());
+}
+
+init();
+</script>
+</body>
+</html>
