@@ -1230,9 +1230,17 @@ function updateMessages(info) {
   }
 }
 
+// A short version of the place name for the sky view's subtitle
+function shortName(name) {
+  const near = /^My location \(near ([^,)]+)/.exec(name);
+  if (near) return `Near ${near[1]}`;
+  if (/^(My|Custom) location/.test(name)) return name.replace(/ \(.*$/, '');
+  return name.split(',')[0];
+}
+
 function updateHeadings() {
   els.skyTitle.textContent = `Looking ${FACING_NAMES[state.facing]} at ${prettyTime(state.time)}`;
-  els.skySub.textContent = `${state.place.name.split(',')[0]} · ${usingDst() ? 'with daylight saving' : 'standard time'} · ${state.year}`;
+  els.skySub.textContent = `${shortName(state.place.name)} · ${usingDst() ? 'with daylight saving' : 'standard time'} · ${state.year}`;
 }
 
 function updateDstUi() {
