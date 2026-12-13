@@ -31,6 +31,10 @@
   --sun-mid: #ffd447;        /* big sun marker: middle */
   --sun-edge: #ff9214;       /* big sun marker: edge */
   --accent: #1d5fd0;         /* buttons and highlights */
+  --c-rise: #f47230;         /* chart line: sunrise */
+  --c-set: #00b894;          /* chart line: sunset */
+  --c-noon: #257de0;         /* chart line: when the sun is highest */
+  --c-day: rgba(255, 190, 40, 0.14);  /* chart: daylight between sunrise and sunset */
   /* Page colors (light mode) */
   --bg: #edf4fc;
   --card: #ffffff;
@@ -58,6 +62,10 @@
     --accent: #5b9bff;
     --warn-bg: #3a2c10;
     --warn-ink: #ffdca0;
+    --c-rise: #e76624;
+    --c-set: #00a888;
+    --c-noon: #338ced;
+    --c-day: rgba(255, 200, 70, 0.10);
     color-scheme: dark;
   }
   .band { background: linear-gradient(180deg, #1c4e98 0%, #20559f 60%, #1d3f72 100%); }
@@ -125,9 +133,13 @@ main.wrap { margin-top: -44px; }
   .layout {
     display: grid;
     grid-template-columns: 370px minmax(0, 1fr);
-    gap: 18px;
+    grid-template-rows: auto 1fr;
+    gap: 0 18px;
     align-items: start;
   }
+  .layout > .controls { grid-column: 1; grid-row: 1; }
+  .layout > .skycard { grid-column: 2; grid-row: 1 / span 2; }
+  .layout > .why { grid-column: 1; grid-row: 2; }
 }
 
 /* ---------- Cards ---------- */
@@ -414,6 +426,45 @@ input[type="range"]::-moz-range-thumb {
 .event { color: var(--season); font-weight: 700; }
 .fine { font-size: 14px; color: var(--muted); margin: 12px 0 0; }
 
+/* ---------- Sunrise / sunset / "sun highest" charts ---------- */
+.why h2 { margin-bottom: 6px; }
+.why h3 { font: 600 17px/1.25 var(--head-font); margin: 0; }
+.chart { margin-top: 16px; }
+.chead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.cval { margin: 0; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ckeys { list-style: none; display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 4px 0 6px; padding: 0; font-size: 14px; color: var(--muted); }
+.ckeys li { display: flex; align-items: center; gap: 6px; }
+.ckeys i { display: inline-block; width: 16px; height: 0; border-top: 2px solid; border-radius: 1px; }
+.ckeys i.daykey { height: 10px; border: 0; background: var(--c-day); box-shadow: inset 0 0 0 1px var(--line); }
+.cwrap { position: relative; }
+.cwrap canvas { display: block; width: 100%; touch-action: pan-y; cursor: crosshair; }
+.tip {
+  position: absolute; z-index: 2; pointer-events: none;
+  background: var(--card); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(10, 30, 60, .18);
+  padding: 8px 10px; font-size: 13px; line-height: 1.35; min-width: 140px;
+}
+.tip[hidden] { display: none; }
+.tip .tdate { color: var(--muted); font-weight: 600; margin-bottom: 3px; }
+.tip .trow { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.tip .trow i { width: 12px; border-top: 2px solid; flex: none; }
+.tip .trow b { font-variant-numeric: tabular-nums; }
+.tip .trow span { color: var(--muted); }
+.whybox { margin-top: 16px; padding: 12px 14px; border-radius: 14px; background: var(--soft); font-size: 15px; }
+.whybox p { margin: 0 0 6px; }
+.whybox ul { margin: 0; padding-left: 20px; }
+.whybox li { margin: 2px 0; }
+.numbers { margin-top: 12px; font-size: 14px; }
+.numbers summary { cursor: pointer; font-weight: 600; color: var(--accent); min-height: 40px; display: flex; align-items: center; }
+.tablewrap { max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.numbers table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.numbers th, .numbers td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.numbers th:first-child, .numbers td:first-child { text-align: left; }
+.numbers thead th { position: sticky; top: 0; background: var(--card); color: var(--muted); font-weight: 600; }
+.numbers tr.key td { font-weight: 700; }
+.numbers td small { display: block; font-weight: 600; color: var(--muted); font-size: 12px; }
+
 footer { color: var(--muted); font-size: 14px; padding-bottom: max(28px, env(safe-area-inset-bottom)); }
 footer a { color: var(--accent); }
 
@@ -542,7 +593,7 @@ footer a { color: var(--accent); }
   </section>
 
   <!-- ===== Sky view + date slider ===== -->
-  <section class="card" aria-label="Sky view">
+  <section class="card skycard" aria-label="Sky view">
     <div class="skyhead">
       <h2 id="skyTitle">Looking South at noon</h2>
       <span id="skySub"></span>
@@ -618,6 +669,53 @@ footer a { color: var(--accent); }
       </div>
       <p class="fine" id="rFoot"></p>
     </div>
+  </section>
+
+  <!-- ===== Charts: sunrise and sunset, and when the sun is highest ===== -->
+  <section class="card why" aria-labelledby="whyTitle">
+    <h2 id="whyTitle">Why isn't the earliest sunset on the shortest day?</h2>
+    <p class="hint">Move the Date slider, or tap or drag across a chart, to pick a date. The chosen date is marked on both charts.</p>
+
+    <div class="chart">
+      <div class="chead">
+        <h3>Sunrise and sunset</h3>
+        <p class="cval" id="c1Val"></p>
+      </div>
+      <ul class="ckeys" aria-hidden="true">
+        <li><i style="border-color: var(--c-set)"></i>Sunset</li>
+        <li><i style="border-color: var(--c-noon); opacity: .65"></i>Sun highest</li>
+        <li><i style="border-color: var(--c-rise)"></i>Sunrise</li>
+        <li><i class="daykey"></i>Daylight</li>
+      </ul>
+      <div class="cwrap">
+        <canvas id="c1" role="img" aria-label="Chart of sunrise and sunset times through the year"></canvas>
+        <div class="tip" id="c1Tip" hidden></div>
+      </div>
+    </div>
+
+    <div class="chart">
+      <div class="chead">
+        <h3>When the sun is highest</h3>
+        <p class="cval" id="c2Val"></p>
+      </div>
+      <p class="hint" id="c2Hint"></p>
+      <div class="cwrap">
+        <canvas id="c2" role="img" aria-label="Chart of the clock time when the sun is highest, through the year"></canvas>
+        <div class="tip" id="c2Tip" hidden></div>
+      </div>
+    </div>
+
+    <div class="whybox" id="whyText" aria-live="polite"><p>Working out sunrise and sunset for every day of the year…</p></div>
+
+    <details class="numbers">
+      <summary>See the numbers in a table</summary>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th scope="col">Date</th><th scope="col">Sunrise</th><th scope="col">Sunset</th><th scope="col">Daylight</th><th scope="col">Sun highest</th></tr></thead>
+          <tbody id="whyRows"></tbody>
+        </table>
+      </div>
+    </details>
   </section>
 </main>
 
@@ -794,7 +892,7 @@ function prepareYear() {
     const e = Astronomy.Equator(Astronomy.Body.Sun, time, state.observer, true, true);
     eq.push({ ra: e.ra, dec: e.dec });
   }
-  yearCache = { key, zone, cal, offNoon, t0, eq, seasons: Astronomy.Seasons(year), times: new Map() };
+  yearCache = { key, zone, iana, cal, offNoon, t0, eq, seasons: Astronomy.Seasons(year), times: new Map() };
   return yearCache;
 }
 
@@ -1017,6 +1115,9 @@ function readColors() {
     sunPath: v('--sun-path') || '#ffe7a3',
     dot: v('--dot'), dotDst: v('--dot-dst'), dotBelow: v('--dot-below'),
     season: v('--season'), sunCore: v('--sun-core'), sunMid: v('--sun-mid'), sunEdge: v('--sun-edge'),
+    // Charts
+    rise: v('--c-rise'), set: v('--c-set'), noon: v('--c-noon'), day: v('--c-day'),
+    ink: v('--ink'), muted: v('--muted'), line: v('--line'), card: v('--card'),
   };
 }
 
@@ -1407,6 +1508,550 @@ function draw(info) {
 }
 
 /* ------------------------------------------------------------------
+   Charts: sunrise and sunset, and when the sun is highest, for every day
+   ------------------------------------------------------------------ */
+let curves = null;     // exact moments (UTC) of sunrise, sunset and solar noon for every day, for one place
+let curveJob = 0;
+let chartHover = -1;   // the day under the pointer (marked on both charts), or -1
+const CH = { left: 64, right: 14, top: 26, bottom: 28 };   // space around the plot, the same on both charts
+
+// Works out sunrise, sunset and solar noon for every day of the year, a few weeks at a time,
+// so the page stays responsive. Uses the same Astronomy Engine searches as the readout tiles.
+function startCurves() {
+  const c = yearCache;
+  if (curves && curves.key === c.key) { if (curves.ready) chartsChanged(); return; }
+  const job = ++curveJob;
+  const n = c.cal.length;
+  curves = { key: c.key, ready: false, rise: [], set: [], noon: [], polar: [], view: null };
+  chartHover = -1;
+  setWhyText([['p', 'Working out sunrise and sunset for every day of the year…']]);
+  els.whyRows.textContent = '';
+  drawCharts();
+  const obs = state.observer, Sun = Astronomy.Body.Sun, year = state.year;
+  let i = 0;
+  const step = () => {
+    if (job !== curveJob) return;   // a new place was picked meanwhile
+    for (const until = Math.min(n, i + 46); i < until; i++) {
+      const { month, day } = c.cal[i];
+      const noonRef = Date.UTC(year, month - 1, day, 12) - c.zone.std * 60000;
+      const transit = Astronomy.SearchHourAngle(Sun, obs, 0, new Date(noonRef - 12 * 3600000), +1);
+      const rise = Astronomy.SearchRiseSet(Sun, obs, +1, transit.time, -0.6);
+      const set = Astronomy.SearchRiseSet(Sun, obs, -1, transit.time, +0.6);
+      curves.noon[i] = transit.time.date.getTime();
+      curves.rise[i] = rise ? rise.date.getTime() : NaN;
+      curves.set[i] = set ? set.date.getTime() : NaN;
+      curves.polar[i] = (!rise || !set) ? (transit.hor.altitude > 0 ? 'up' : 'down') : null;
+    }
+    if (i < n) setTimeout(step, 0);
+    else { curves.ready = true; chartsChanged(); }
+  };
+  setTimeout(step, 30);   // let the sky view draw first
+}
+
+// A moment as a clock time: minutes after midnight on day i, in the page's clock (standard or daylight saving)
+function clockMinutes(ms, i) {
+  if (!isFinite(ms)) return NaN;
+  const c = yearCache, { month, day } = c.cal[i];
+  const off = usingDst() ? c.iana.offset(ms) : c.zone.std;
+  return (ms + off * 60000 - Date.UTC(state.year, month - 1, day)) / 60000;
+}
+
+// Clock times for the charts, plus the notable days (earliest sunset, shortest day, and so on)
+function chartView() {
+  const dst = usingDst();
+  if (curves.view && curves.view.dst === dst) return curves.view;
+  const n = curves.rise.length, rise = [], set = [], noon = [], len = [];
+  for (let i = 0; i < n; i++) {
+    rise.push(clockMinutes(curves.rise[i], i));
+    set.push(clockMinutes(curves.set[i], i));
+    noon.push(clockMinutes(curves.noon[i], i));
+    len.push(curves.polar[i] ? NaN : (curves.set[i] - curves.rise[i]) / 60000);
+  }
+  const pick = (arr, better) => {
+    let k = -1;
+    arr.forEach((v, i) => { if (isFinite(v) && (k < 0 || better(v, arr[k]))) k = i; });
+    return k;
+  };
+  curves.view = {
+    dst, rise, set, noon, len,
+    earliestSet: pick(set, (a, b) => a < b),
+    latestRise: pick(rise, (a, b) => a > b),
+    // The shortest day is the winter solstice (December up north, June down south). Days with no
+    // sunrise at all (polar night) are not counted in len, so the solstice date is used directly.
+    shortest: winterSolsticeIndex(pick(len, (a, b) => a < b)),
+    longest: pick(len, (a, b) => a > b),
+    noonLate: pick(noon, (a, b) => a > b),
+    noonEarly: pick(noon, (a, b) => a < b),
+    polarUp: curves.polar.filter(p => p === 'up').length,
+    polarDown: curves.polar.filter(p => p === 'down').length,
+  };
+  return curves.view;
+}
+
+function winterSolsticeIndex(fallback) {
+  const key = state.place.lat >= 0 ? 'dec' : 'jun';
+  const ev = (state.events || []).find(e => e.key === key);
+  return ev && ev.dayIndex >= 0 ? ev.dayIndex : fallback;
+}
+
+// Clock time from minutes after midnight. Seconds are dropped, the same way the readout tiles show times.
+function fmtClock(min) {
+  if (!isFinite(min)) return '–';
+  const m = ((Math.floor(min + 1e-6) % 1440) + 1440) % 1440, h = Math.floor(m / 60);
+  return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+const fmtLen = min => isFinite(min) ? `${Math.floor(Math.round(min) / 60)} h ${Math.round(min) % 60} min` : '–';
+const hourLabel = min => {
+  const h = ((Math.round(min / 60) % 24) + 24) % 24;
+  return h === 0 ? 'Midnight' : h === 12 ? 'Noon' : `${h % 12} ${h < 12 ? 'AM' : 'PM'}`;
+};
+const dayName = i => { const d = yearCache.cal[i]; return `${MONTHS[d.month - 1]} ${d.day}`; };
+
+// Sets up one chart canvas at the right size and returns its drawing helpers
+function chartCanvas(cv, cssH) {
+  const w = Math.max(260, Math.floor(cv.parentElement.clientWidth || 320));
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(cssH * dpr)) {
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(cssH * dpr);
+    cv.style.height = cssH + 'px';
+  }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, cssH);
+  const n = yearCache ? yearCache.cal.length : 365;
+  const g = { ctx, w, h: cssH, x0: CH.left, x1: w - CH.right, y0: CH.top, y1: cssH - CH.bottom, n, boxes: [] };
+  g.xOf = i => g.x0 + (g.x1 - g.x0) * i / (n - 1);
+  return g;
+}
+
+// Gridlines, time labels on the left, months along the bottom
+function chartFrame(g, lo, hi, step, fmt) {
+  const { ctx, x0, x1, y0, y1 } = g;
+  g.yOf = v => y1 - (y1 - y0) * (v - lo) / (hi - lo);
+  ctx.lineWidth = 1;
+  ctx.font = `12px ${FONT}`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 0.01; v += step) {
+    const y = Math.round(g.yOf(v)) + 0.5;
+    ctx.strokeStyle = colors.line;
+    strokeLine(ctx, x0, y, x1, y);
+    ctx.fillStyle = colors.muted;
+    ctx.fillText(fmt(v), x0 - 8, y);
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const narrow = x1 - x0 < 430;
+  yearCache.cal.forEach((d, i) => {
+    if (d.day === 1) {
+      const x = Math.round(g.xOf(i)) + 0.5;
+      ctx.strokeStyle = colors.line;
+      strokeLine(ctx, x, y1, x, y1 + 5);
+    }
+    if (d.day === 15) {
+      ctx.fillStyle = colors.muted;
+      ctx.fillText(narrow ? MONTHS[d.month - 1][0] : MONTHS[d.month - 1], g.xOf(i), y1 + 8);
+    }
+  });
+}
+
+// One line through the year; breaks where there is no value (no sunrise or sunset that day)
+function chartLine(g, vals, color, width, alpha) {
+  const { ctx } = g;
+  ctx.save();
+  ctx.globalAlpha = alpha || 1;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  let pen = false;
+  vals.forEach((v, i) => {
+    if (!isFinite(v)) { pen = false; return; }
+    const x = g.xOf(i), y = g.yOf(v);
+    if (pen) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    pen = true;
+  });
+  ctx.stroke();
+  ctx.restore();
+}
+
+// A text label kept inside the chart and away from other labels; skipped if there is no room
+function chartText(g, text, x, y, opts) {
+  const { ctx } = g;
+  const o = opts || {};
+  ctx.font = `${o.bold ? '600 ' : ''}12px ${FONT}`;
+  const tw = ctx.measureText(text).width, th = 15;
+  let left = o.align === 'right' ? x - tw : o.align === 'left' ? x : x - tw / 2;
+  left = clamp(left, 2, g.w - tw - 2);
+  const top = clamp(y - th / 2, 0, g.h - th);
+  const box = { x0: left - 2, y0: top, x1: left + tw + 2, y1: top + th };
+  if (!o.force && boxesHit(box, g.boxes)) return false;
+  g.boxes.push(box);
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = colors.card;   // a halo in the card color keeps text readable over lines
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.strokeText(text, left, top + th / 2);
+  ctx.fillStyle = o.color || colors.ink;
+  ctx.fillText(text, left, top + th / 2);
+  return true;
+}
+
+// A marked day on a line: a dot with a ring in the card color, and its name.
+// side: where the name goes first ('above', 'below', 'left' or 'right'); other sides are tried if it is crowded.
+function chartMark(g, i, v, color, text, side) {
+  if (i < 0 || !isFinite(v)) return;
+  const { ctx } = g, x = g.xOf(i), y = g.yOf(v);
+  ctx.fillStyle = colors.card; dot(ctx, x, y, 6);
+  ctx.fillStyle = color; dot(ctx, x, y, 4.2);
+  const edge = x < g.x0 + 60 ? 'left' : x > g.x1 - 60 ? 'right' : 'center';
+  const spots = {
+    above: [x + (edge === 'left' ? -4 : edge === 'right' ? 4 : 0), y - 14, edge],
+    below: [x + (edge === 'left' ? -4 : edge === 'right' ? 4 : 0), y + 14, edge],
+    left: [x - 9, y, 'right'],
+    right: [x + 9, y, 'left'],
+  };
+  const order = [side, 'above', 'below', 'left', 'right'].filter((s, k, a) => a.indexOf(s) === k);
+  for (const s of order) {
+    const [tx, ty, align] = spots[s];
+    if (ty < g.y0 - 2 || ty > g.y1 - 4) continue;   // keep names inside the plot
+    if (chartText(g, text, tx, ty, { align, bold: true })) return;
+  }
+}
+
+// The name of a level reference line: at the left or right end, above or below it,
+// wherever the data line stays farthest away (so the blue line does not run through the words)
+function chartLineName(g, text, y, vals) {
+  g.ctx.font = `12px ${FONT}`;
+  const tw = g.ctx.measureText(text).width;
+  const spots = [[g.x0 + 4, 'left', 10], [g.x0 + 4, 'left', -10], [g.x1 - 4, 'right', 10], [g.x1 - 4, 'right', -10]];
+  const scored = spots.map(([x, align, dy]) => {
+    const xa = align === 'left' ? x : x - tw, xb = xa + tw, ty = y + dy;
+    let gap = Infinity;
+    vals.forEach((v, i) => {
+      const px = g.xOf(i);
+      if (isFinite(v) && px >= xa - 6 && px <= xb + 6) gap = Math.min(gap, Math.abs(g.yOf(v) - ty));
+    });
+    return { x, align, ty, gap };
+  }).sort((a, b) => b.gap - a.gap);
+  for (const c of scored) {
+    if (chartText(g, text, c.x, c.ty, { align: c.align, color: colors.muted })) return;
+  }
+}
+
+// A dashed reference line straight down the chart at day i, with its name at the top
+function chartDayRef(g, i, text) {
+  if (i < 0) return;
+  const { ctx } = g, x = Math.round(g.xOf(i)) + 0.5;
+  ctx.save();
+  ctx.setLineDash([6, 4]);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = colors.muted;
+  strokeLine(ctx, x, g.y0 - 4, x, g.y1);
+  ctx.restore();
+  if (text) {
+    const right = x > g.x1 - 90;
+    chartText(g, text, right ? x - 4 : x + 4, g.y0 - 14, { align: right ? 'right' : 'left', color: colors.muted, force: true });
+  }
+}
+
+// The chosen date (from the Date slider): a solid line, little suns on each line, and the date at the bottom
+// It is drawn in two parts: the line goes under the labels, the suns and the date tag go on top.
+function chartChosenLine(g) {
+  const { ctx } = g, x = Math.round(g.xOf(state.dayIndex)) + 0.5;
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = colors.ink;
+  ctx.globalAlpha = 0.75;
+  strokeLine(ctx, x, g.y0, x, g.y1);
+  ctx.globalAlpha = 1;
+}
+function chartChosen(g, values) {
+  const i = state.dayIndex;
+  const { ctx } = g, x = Math.round(g.xOf(i)) + 0.5;
+  for (const v of values) {
+    if (!isFinite(v)) continue;
+    const y = g.yOf(v);
+    ctx.fillStyle = colors.card; dot(ctx, x, y, 7.5);
+    const sg = ctx.createRadialGradient(x - 1.5, y - 1.5, 0.5, x, y, 5.5);
+    sg.addColorStop(0, colors.sunCore); sg.addColorStop(0.55, colors.sunMid); sg.addColorStop(1, colors.sunEdge);
+    ctx.fillStyle = sg; dot(ctx, x, y, 5.5);
+  }
+  // Date tag over the month labels, like a slider thumb
+  ctx.font = `700 12px ${FONT}`;
+  const text = dayName(i), tw = ctx.measureText(text).width + 14, th = 19;
+  const left = clamp(x - tw / 2, 1, g.w - tw - 1), top = g.y1 + 5;
+  roundRectPath(ctx, left, top, tw, th, th / 2);
+  ctx.fillStyle = colors.ink; ctx.fill();
+  ctx.fillStyle = colors.card;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, left + tw / 2, top + th / 2 + 0.5);
+}
+
+// The day under the pointer: a thin line and rings on each line
+function chartHoverLine(g, values) {
+  if (chartHover < 0 || chartHover === state.dayIndex) return;
+  const { ctx } = g, x = Math.round(g.xOf(chartHover)) + 0.5;
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = colors.muted;
+  strokeLine(ctx, x, g.y0, x, g.y1);
+  for (const [v, color] of values) {
+    if (!isFinite(v)) continue;
+    ctx.beginPath(); ctx.arc(x, g.yOf(v), 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = colors.card; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = color; ctx.stroke();
+  }
+}
+
+function chartWaiting(g) {
+  g.ctx.font = `14px ${FONT}`;
+  g.ctx.fillStyle = colors.muted;
+  g.ctx.textAlign = 'center';
+  g.ctx.textBaseline = 'middle';
+  g.ctx.fillText('Working it out…', g.w / 2, g.h / 2);
+}
+
+function drawCharts() {
+  if (!els.c1 || !yearCache) return;
+  const wide = (els.c1.parentElement.clientWidth || 320) > 560;
+  const g1 = chartCanvas(els.c1, wide ? 270 : 240);
+  const g2 = chartCanvas(els.c2, wide ? 190 : 170);
+  if (!curves || !curves.ready) { chartWaiting(g1); chartWaiting(g2); return; }
+  const v = chartView();
+  const fin = arr => arr.filter(isFinite);
+
+  // ---- Chart 1: sunrise and sunset (later times are higher up) ----
+  let lo = Math.min(...fin(v.rise), ...fin(v.noon)) - 25, hi = Math.max(...fin(v.set), ...fin(v.noon)) + 25;
+  if (v.polarUp) { lo = Math.min(lo, 0); hi = Math.max(hi, 1440); }
+  lo = Math.floor(lo / 60) * 60; hi = Math.ceil(hi / 60) * 60;
+  chartFrame(g1, lo, hi, hi - lo > 14 * 60 ? 180 : hi - lo > 6 * 60 ? 120 : 60, hourLabel);
+  // Daylight: shaded between sunrise and sunset (the whole height on days the sun never sets)
+  const ctx = g1.ctx;
+  ctx.fillStyle = colors.day;
+  const half = (g1.x1 - g1.x0) / (g1.n - 1) / 2;
+  for (let i = 0; i < g1.n; i++) {
+    if (curves.polar[i] === 'up') ctx.fillRect(g1.xOf(i) - half, g1.y0, half * 2 + 0.5, g1.y1 - g1.y0);
+  }
+  let run = [];
+  const flush = () => {
+    if (run.length > 1) {
+      ctx.beginPath();
+      run.forEach((i, k) => (k ? ctx.lineTo : ctx.moveTo).call(ctx, g1.xOf(i), g1.yOf(v.set[i])));
+      for (let k = run.length - 1; k >= 0; k--) ctx.lineTo(g1.xOf(run[k]), g1.yOf(v.rise[run[k]]));
+      ctx.closePath();
+      ctx.fill();
+    }
+    run = [];
+  };
+  for (let i = 0; i < g1.n; i++) { if (isFinite(v.rise[i]) && isFinite(v.set[i])) run.push(i); else flush(); }
+  flush();
+  chartDayRef(g1, v.shortest, `Shortest day, ${dayName(v.shortest)}`);
+  chartLine(g1, v.noon, colors.noon, 1.5, 0.65);
+  chartLine(g1, v.rise, colors.rise, 2);
+  chartLine(g1, v.set, colors.set, 2);
+  chartChosenLine(g1);
+  chartHoverLine(g1, [[v.set[chartHover], colors.set], [v.noon[chartHover], colors.noon], [v.rise[chartHover], colors.rise]]);
+  chartMark(g1, v.earliestSet, v.set[v.earliestSet], colors.set, `Earliest sunset, ${dayName(v.earliestSet)}`, 'below');
+  chartMark(g1, v.latestRise, v.rise[v.latestRise], colors.rise, `Latest sunrise, ${dayName(v.latestRise)}`, 'above');
+  // Line names near the left edge, where the lines are well apart
+  const li = Math.round(g1.n * 0.2);
+  chartText(g1, 'Sunset', g1.xOf(li), g1.yOf(v.set[li]) - 13, { color: colors.muted });
+  chartText(g1, 'Sun highest', g1.xOf(li), g1.yOf(v.noon[li]) - 13, { color: colors.muted });
+  chartText(g1, 'Sunrise', g1.xOf(li), g1.yOf(v.rise[li]) + 13, { color: colors.muted });
+  chartChosen(g1, [v.set[state.dayIndex], v.noon[state.dayIndex], v.rise[state.dayIndex]]);
+
+  // ---- Chart 2: when the sun is highest, zoomed in ----
+  const nl = fin(v.noon), span = Math.max(...nl) - Math.min(...nl);
+  const step = span <= 45 ? 10 : span <= 100 ? 15 : 30;
+  const lo2 = Math.floor((Math.min(...nl) - 3) / step) * step, hi2 = Math.ceil((Math.max(...nl) + 3) / step) * step;
+  chartFrame(g2, lo2, hi2, step, fmtClock);
+  const noonRef = 720 > lo2 && 720 < hi2;   // 12:00 on the clock
+  const yNoon = Math.round(g2.yOf(720)) + 0.5;
+  if (noonRef) {
+    g2.ctx.save();
+    g2.ctx.setLineDash([6, 4]); g2.ctx.lineWidth = 1.5; g2.ctx.strokeStyle = colors.muted;
+    strokeLine(g2.ctx, g2.x0, yNoon, g2.x1, yNoon);
+    g2.ctx.restore();
+  }
+  chartDayRef(g2, v.shortest, `Shortest day, ${dayName(v.shortest)}`);
+  chartLine(g2, v.noon, colors.noon, 2);
+  chartChosenLine(g2);
+  chartHoverLine(g2, [[v.noon[chartHover], colors.noon]]);
+  chartMark(g2, v.noonLate, v.noon[v.noonLate], colors.noon, `Latest, ${dayName(v.noonLate)}`, 'above');
+  chartMark(g2, v.noonEarly, v.noon[v.noonEarly], colors.noon, `Earliest, ${dayName(v.noonEarly)}`, 'left');
+  if (noonRef) chartLineName(g2, '12:00 on the clock', yNoon, v.noon);
+  chartChosen(g2, [v.noon[state.dayIndex]]);
+
+  // ---- Values for the chosen date, beside each chart title ----
+  const i = state.dayIndex;
+  els.c1Val.textContent = curves.polar[i] === 'up' ? `${dayName(i)}: sun up all day`
+    : curves.polar[i] === 'down' ? `${dayName(i)}: sun down all day`
+    : `${dayName(i)}: sunrise ${fmtClock(v.rise[i])} · sunset ${fmtClock(v.set[i])}`;
+  els.c2Val.textContent = `${dayName(i)}: ${fmtClock(v.noon[i])}`;
+}
+
+// Tooltip for the day under the pointer (values first, then what they are)
+function showChartTip(which, px, py) {
+  const tip = which === 1 ? els.c1Tip : els.c2Tip;
+  const v = chartView(), i = chartHover;
+  tip.textContent = '';
+  const add = (value, label, color) => {
+    const row = document.createElement('div');
+    row.className = 'trow';
+    const key = document.createElement('i');
+    if (color) key.style.borderColor = color; else key.style.borderColor = 'transparent';
+    const b = document.createElement('b');
+    b.textContent = value;
+    const s = document.createElement('span');
+    s.textContent = label;
+    row.append(key, b, s);
+    tip.appendChild(row);
+  };
+  const head = document.createElement('div');
+  head.className = 'tdate';
+  head.textContent = dayName(i);
+  tip.appendChild(head);
+  if (which === 1) {
+    if (curves.polar[i]) add(curves.polar[i] === 'up' ? 'Sun up all day' : 'Sun down all day', '', null);
+    else {
+      add(fmtClock(v.set[i]), 'Sunset', colors.set);
+      add(fmtClock(v.rise[i]), 'Sunrise', colors.rise);
+      add(fmtLen(v.len[i]), 'Daylight', null);
+    }
+  }
+  const diff = Math.round(v.noon[i] - 720);
+  add(fmtClock(v.noon[i]), 'Sun highest', colors.noon);
+  if (which === 2) add(diff === 0 ? 'Right at 12:00' : `${Math.abs(diff)} min ${diff > 0 ? 'after' : 'before'}`, diff === 0 ? '' : '12:00 on the clock', null);
+  tip.hidden = false;
+  const wrap = tip.parentElement, ww = wrap.clientWidth, tw = tip.offsetWidth, th = tip.offsetHeight;
+  tip.style.left = `${clamp(px > ww / 2 ? px - tw - 14 : px + 14, 0, ww - tw)}px`;
+  tip.style.top = `${clamp(py - th - 12, 0, Math.max(0, wrap.clientHeight - th))}px`;
+}
+
+function wireChart(cv, which) {
+  const tip = which === 1 ? els.c1Tip : els.c2Tip;
+  let dragging = false;
+  const dayAt = e => {
+    const r = cv.getBoundingClientRect(), n = yearCache.cal.length;
+    return clamp(Math.round((e.clientX - r.left - CH.left) / (r.width - CH.left - CH.right) * (n - 1)), 0, n - 1);
+  };
+  const update = e => {
+    if (!curves || !curves.ready) return;
+    chartHover = dayAt(e);
+    if (dragging && chartHover !== state.dayIndex) setDay(chartHover); else drawCharts();
+    const r = cv.getBoundingClientRect();
+    showChartTip(which, e.clientX - r.left, e.clientY - r.top);
+  };
+  const end = e => {
+    dragging = false;
+    if (e.pointerType !== 'mouse') { chartHover = -1; tip.hidden = true; drawCharts(); }
+  };
+  cv.addEventListener('pointerdown', e => {
+    if (!curves || !curves.ready) return;
+    dragging = true;
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { /* not supported */ }
+    update(e);
+  });
+  cv.addEventListener('pointermove', update);
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+  cv.addEventListener('pointerleave', () => {
+    if (dragging) return;
+    chartHover = -1;
+    tip.hidden = true;
+    drawCharts();
+  });
+}
+
+// Builds the explanation box from small pieces of text (place names are inserted as plain text)
+function setWhyText(parts) {
+  els.whyText.textContent = '';
+  const build = ([tag, ...kids]) => {
+    const node = document.createElement(tag);
+    for (const k of kids) node.append(typeof k === 'string' ? k : build(k));
+    return node;
+  };
+  parts.forEach(p => els.whyText.appendChild(build(p)));
+}
+
+// Everything that depends on the finished sunrise/sunset numbers: charts, explanation, table
+function chartsChanged() {
+  if (!curves || !curves.ready) return;
+  const v = chartView();
+  const name = shortName(state.place.name);
+  const lenRange = Math.round(v.len[v.longest] - Math.min(...v.len.filter(isFinite)));
+  const s = v.earliestSet, k = v.shortest;
+
+  if (v.polarUp || v.polarDown) {
+    const bits = [];
+    if (v.polarUp) bits.push(`stays up all day on ${plural(v.polarUp, 'day')} (midnight sun)`);
+    if (v.polarDown) bits.push(`stays down all day on ${plural(v.polarDown, 'day')} (polar night)`);
+    setWhyText([
+      ['p', ['strong', 'Far from the equator, the year is extreme. '], `In ${name} the sun ${bits.join(' and ')}. Those are the gaps in the sunrise and sunset lines.`],
+      ['p', 'The earliest-sunset puzzle shows up most clearly closer to the equator. Try San Francisco or Sydney.'],
+    ]);
+  } else if (Math.abs(state.place.lat) < 4 || s < 0 || k < 0) {
+    setWhyText([
+      ['p', ['strong', 'Near the equator, days are almost the same length all year. '], `In ${name} they change by only ${plural(lenRange, 'minute')}.`],
+      ['p', `So sunrise and sunset move up and down together, following the sun running early or late (the blue line). The earliest sunset is on ${dayName(s)}, nowhere near the shortest day.`],
+    ]);
+  } else {
+    // Rounded to half minutes, so the little sums below add up
+    const half = x => Math.round(x * 2) / 2;
+    const fmtHalf = x => `${Math.floor(x) || (x % 1 ? '' : '0')}${x % 1 ? '½' : ''}`;
+    const H = half((v.len[s] - v.len[k]) / 2);    // how much each end of the day moves in
+    const N = half(v.noon[k] - v.noon[s]);        // how much later the middle of the day gets
+    if (k - s < 3 || N <= H) {
+      setWhyText([['p', `In ${name} the earliest sunset (${dayName(s)}) comes close to the shortest day (${dayName(k)}).`]]);
+    } else {
+      setWhyText([
+        ['p', ['strong', `Here's why, in ${name}. `], `From ${dayName(s)} (earliest sunset) to ${dayName(k)} (shortest day):`],
+        ['ul',
+          ['li', `The day gets only about ${fmtHalf(2 * H)} minutes shorter: ${fmtHalf(H)} min off each end.`],
+          ['li', `The whole day slides about ${fmtHalf(N)} min later, because the sun is running later compared with the clock (the blue line).`],
+          ['li', `So sunset still moves ${fmtHalf(N)} − ${fmtHalf(H)} = ${fmtHalf(N - H)} min later, even though the days are getting shorter. Sunrise moves ${fmtHalf(N)} + ${fmtHalf(H)} = ${fmtHalf(N + H)} min later.`],
+        ],
+        ['p', `After the shortest day the days start growing again, but the slide keeps pushing sunrise later until ${dayName(v.latestRise)}.`],
+      ]);
+    }
+  }
+  const late = v.noonLate, early = v.noonEarly;
+  const spanMin = Math.round(v.noon[late] - v.noon[early]);
+  els.c2Hint.textContent = `Zoomed in: this line moves only ${spanMin} minutes all year. It is the width of the figure-8: on days the sun is highest late (like ${dayName(late)}), that day's dot sits farther east in the 8; on days it is early (like ${dayName(early)}), farther west.`;
+
+  // Accessible descriptions of the two charts
+  els.c1.setAttribute('aria-label', `Chart of sunrise and sunset times through ${state.year} in ${name}. ` +
+    (s >= 0 ? `Earliest sunset ${dayName(s)} at ${fmtClock(v.set[s])}. ` : '') +
+    (v.latestRise >= 0 ? `Latest sunrise ${dayName(v.latestRise)} at ${fmtClock(v.rise[v.latestRise])}. ` : '') +
+    (k >= 0 ? `Shortest day ${dayName(k)}.` : ''));
+  els.c2.setAttribute('aria-label', `Chart of the clock time when the sun is highest each day: latest ${fmtClock(v.noon[late])} on ${dayName(late)}, earliest ${fmtClock(v.noon[early])} on ${dayName(early)}.`);
+
+  // Table: the 1st and 15th of each month, plus the notable days
+  const notes = new Map();
+  const note = (i, text) => { if (i >= 0) notes.set(i, notes.has(i) ? `${notes.get(i)}, ${text}` : text); };
+  note(v.earliestSet, 'earliest sunset'); note(v.latestRise, 'latest sunrise'); note(v.shortest, 'shortest day');
+  note(v.longest, 'longest day'); note(v.noonLate, 'sun highest latest'); note(v.noonEarly, 'sun highest earliest');
+  els.whyRows.textContent = '';
+  yearCache.cal.forEach((d, i) => {
+    if (d.day !== 1 && d.day !== 15 && !notes.has(i)) return;
+    const tr = document.createElement('tr');
+    if (notes.has(i)) tr.className = 'key';
+    const td = text => { const c = document.createElement('td'); c.textContent = text; tr.appendChild(c); return c; };
+    const first = td(dayName(i));
+    if (notes.has(i)) { const sm = document.createElement('small'); sm.textContent = notes.get(i); first.appendChild(sm); }
+    const polarText = curves.polar[i] === 'up' ? 'up all day' : 'down all day';
+    td(curves.polar[i] ? 'None' : fmtClock(v.rise[i]));
+    td(curves.polar[i] ? 'None' : fmtClock(v.set[i]));
+    td(curves.polar[i] ? `Sun ${polarText}` : fmtLen(v.len[i]));
+    td(fmtClock(v.noon[i]));
+    els.whyRows.appendChild(tr);
+  });
+  drawCharts();
+}
+
+/* ------------------------------------------------------------------
    Messages, readout and other page text
    ------------------------------------------------------------------ */
 function updateMessages(info) {
@@ -1565,6 +2210,7 @@ function recompute() {
   renderPlaceInfo();
   followSun();
   render();
+  startCurves();
 }
 
 // With "Turn to follow the sun" ticked, face whichever direction shows (nearly) the most of the
@@ -1639,6 +2285,7 @@ function setDay(i) {
   computeDayPath();
   draw();
   updateReadout();
+  drawCharts();
 }
 
 function buildTodTicks() {
@@ -1943,7 +2590,8 @@ function init() {
    'dstNote', 'skyTitle', 'skySub', 'skyWrap', 'viewMsg', 'viewText', 'viewBtn', 'belowMsg', 'legendDst', 'play',
    'playIcon', 'ticks', 'todayBtn', 'rDate', 'rEvent', 'rAlt', 'rAltS', 'rBear', 'rBearS', 'rRise', 'rRiseS',
    'rSet', 'rSetS', 'rFoot', 'tod', 'todVal', 'todNote', 'todTicks', 'playDay', 'playDayIcon', 'nowBtn',
-   'follow', 'showPath', 'dayVal', 'legendPath'].forEach(id => { els[id] = document.getElementById(id); });
+   'follow', 'showPath', 'dayVal', 'legendPath', 'c1', 'c2', 'c1Tip', 'c2Tip', 'c1Val', 'c2Val', 'c2Hint',
+   'whyText', 'whyRows'].forEach(id => { els[id] = document.getElementById(id); });
   els.canvas = document.getElementById('sky');
   els.slider = document.getElementById('day');
 
@@ -2023,13 +2671,20 @@ function init() {
       resizeCanvas();
       if ((before < 520) !== (view.w < 520)) { buildTicks(); buildTodTicks(); }
       draw();
+      drawCharts();
     });
   };
   window.addEventListener('resize', onResize);
-  if (window.ResizeObserver) new ResizeObserver(onResize).observe(els.skyWrap);
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(onResize);
+    ro.observe(els.skyWrap);
+    ro.observe(els.c1.parentElement);
+  }
+  wireChart(els.c1, 1);
+  wireChart(els.c2, 2);
   if (window.matchMedia) {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    if (mq.addEventListener) mq.addEventListener('change', () => { readColors(); draw(); });
+    if (mq.addEventListener) mq.addEventListener('change', () => { readColors(); draw(); drawCharts(); });
   }
 
   readColors();
