@@ -10,7 +10,8 @@ See the figure-8 (the **analemma**) that the sun traces in the sky when you look
 2. **Time of day:** the local clock time at that place.
 3. **Facing direction:** tap a compass direction (South is the default north of the equator).
 4. **Daylight saving:** off gives the clean figure-8; on shows how clock changes split it in two.
-5. Drag the **date slider** or press **Play** to watch the sun move around the 8.
+5. Drag the **Time of day slider** or press its **Play** button to watch the whole 8 rise in the east, cross the sky and set in the west. The view turns to follow it, and the sky darkens at night.
+6. Drag the **Date slider** or press its **Play** button to watch the sun move around the 8.
 
 Everything lives in one file, `index.html`. To change the default place, colors, or view width, open it in a text editor and search for **EASY SETTINGS**.
 

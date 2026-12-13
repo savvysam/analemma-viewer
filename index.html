@@ -17,6 +17,10 @@
      ========================================================= */
   --sky-top: #2563b8;        /* sky straight overhead */
   --sky-horizon: #bfe2f8;    /* sky just above the horizon */
+  --sunset-horizon: #f9b27c; /* horizon glow at sunrise and sunset */
+  --night-top: #060d22;      /* night sky overhead */
+  --night-horizon: #18294d;  /* night sky near the horizon */
+  --sun-path: #ffe7a3;       /* dashed line: the sun's path through one day */
   --ground-top: #3b4b41;     /* ground right below the horizon */
   --ground-bottom: #141c17;  /* ground at the bottom of the view */
   --dot: #fff3c4;            /* one dot per day (sun's position) */
@@ -329,9 +333,21 @@ h2 { font: 600 clamp(20px, 3.4vw, 26px)/1.15 var(--head-font); margin: 0; }
 .legend li[hidden] { display: none; }
 .legend svg { width: 18px; height: 18px; flex: none; }
 
-/* ---------- Date slider ---------- */
-.dates { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+/* ---------- Time-of-day and date sliders ---------- */
+.sliders { margin-top: 14px; display: grid; gap: 14px; }
+.srow { background: var(--soft); border-radius: 16px; padding: 10px 14px 6px; }
+.shead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.shead .lbl { margin: 0; }
+.sval { font: 600 18px/1.3 var(--head-font); font-variant-numeric: tabular-nums; }
+.snote { font-size: 13px; color: var(--muted); }
+.snote:empty { display: none; }
 .daterow { display: flex; align-items: center; gap: 12px; }
+.srow .chip { background: var(--card); border-color: var(--line); }
+.srow .chip:hover { border-color: var(--accent); }
+.opts { display: flex; flex-wrap: wrap; gap: 0 20px; padding: 2px 0 4px; }
+.check { display: flex; align-items: center; gap: 9px; min-height: 40px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); flex: none; cursor: pointer; }
+.dates { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .play {
   width: 56px; height: 56px; flex: none;
   border-radius: 50%;
@@ -405,6 +421,10 @@ footer a { color: var(--accent); }
 
 @media (max-width: 520px) {
   .card { padding: 14px; border-radius: 16px; }
+  .srow { padding: 8px 10px 4px; }
+  .daterow { gap: 8px; }
+  .play { width: 50px; height: 50px; }
+  .daterow .chip { padding: 0 12px; }
   .skywrap { margin: 0 -14px; width: calc(100% + 28px); }
   #sky { border-radius: 0; }
   .search { flex-direction: column; }
@@ -438,7 +458,8 @@ footer a { color: var(--accent); }
     <div id="help" class="help" hidden>
       <p>Imagine standing in one spot and photographing the sun at the same clock time every day for a whole year. Each dot below is one of those photos, and together they trace a figure-8 called an <strong>analemma</strong>.</p>
       <p>It is tall because Earth's tilt makes the sun ride higher in summer and lower in winter. It is wide because the sun runs up to about 16 minutes ahead of, or 14 minutes behind, our clocks at different times of year.</p>
-      <p>The big glowing sun shows the date picked on the slider. Press Play to watch it travel around the 8.</p>
+      <p>The big glowing sun shows the date picked on the Date slider. Press its Play button to watch the sun travel around the 8.</p>
+      <p>The Time of day slider moves the clock. Press its Play button to watch the whole 8 rise in the east, cross the sky and set in the west, just like the sun does each day. The dashed line is the path the sun takes across the sky on the chosen date, and the sky gets darker when the sun goes down that day.</p>
     </div>
   </div>
 </header>
@@ -530,6 +551,48 @@ footer a { color: var(--accent); }
       <canvas id="sky" role="img" aria-label="Sky view"></canvas>
     </div>
 
+    <div class="sliders">
+      <!-- Through the day -->
+      <div class="srow">
+        <div class="shead">
+          <label class="lbl" for="tod">Time of day</label>
+          <span class="sval" id="todVal">12:00 PM</span>
+          <span class="snote" id="todNote"></span>
+        </div>
+        <div class="daterow">
+          <button type="button" id="playDay" class="play" aria-label="Play through the day" aria-pressed="false">
+            <svg id="playDayIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
+          </button>
+          <div class="slider">
+            <input id="tod" type="range" min="0" max="1440" step="5" value="720" aria-label="Time of day">
+            <div class="ticks" id="todTicks" aria-hidden="true"></div>
+          </div>
+          <button type="button" id="nowBtn" class="chip">Now</button>
+        </div>
+        <div class="opts">
+          <label class="check"><input type="checkbox" id="follow" checked> Turn to follow the sun</label>
+          <label class="check"><input type="checkbox" id="showPath" checked> Show the sun's path for this date</label>
+        </div>
+      </div>
+      <!-- Through the year -->
+      <div class="srow">
+        <div class="shead">
+          <label class="lbl" for="day">Date</label>
+          <span class="sval" id="dayVal">–</span>
+        </div>
+        <div class="daterow">
+          <button type="button" id="play" class="play" aria-label="Play through the year" aria-pressed="false">
+            <svg id="playIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
+          </button>
+          <div class="slider">
+            <input id="day" type="range" min="0" max="364" step="1" value="0" aria-label="Date">
+            <div class="ticks" id="ticks" aria-hidden="true"></div>
+          </div>
+          <button type="button" id="todayBtn" class="chip">Today</button>
+        </div>
+      </div>
+    </div>
+
     <div id="viewMsg" class="msg" hidden>
       <p id="viewText"></p>
       <button type="button" id="viewBtn" class="primary" hidden></button>
@@ -542,20 +605,10 @@ footer a { color: var(--accent); }
       <li><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2l7 7-7 7-7-7z" fill="var(--season)" stroke="#fff" stroke-width="1.2"/></svg>Solstice or equinox</li>
       <li><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="4" fill="#9aa7a1" opacity=".55"/></svg>Faded: sun below the horizon</li>
       <li id="legendDst" hidden><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="4" fill="var(--dot-dst)" stroke="#2c6b52" stroke-width="1"/></svg>Daylight-saving days</li>
+      <li id="legendPath"><svg viewBox="0 0 18 18" aria-hidden="true"><rect width="18" height="18" rx="4" fill="#3d7fd0"/><path d="M2 15Q9 1 16 15" fill="none" stroke="var(--sun-path)" stroke-width="2" stroke-dasharray="2.5 2.5"/></svg>The sun's path through the chosen date</li>
     </ul>
 
     <div class="dates">
-      <div class="daterow">
-        <button type="button" id="play" class="play" aria-label="Play through the year" aria-pressed="false">
-          <svg id="playIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
-        </button>
-        <div class="slider">
-          <input id="day" type="range" min="0" max="364" step="1" value="0" aria-label="Date">
-          <div class="ticks" id="ticks" aria-hidden="true"></div>
-        </div>
-        <button type="button" id="todayBtn" class="chip">Today</button>
-      </div>
-
       <div class="readout">
         <div class="tile date"><span class="k">Date</span><span class="v" id="rDate">–</span><span class="s event" id="rEvent"></span></div>
         <div class="tile"><span class="k">Sun height</span><span class="v" id="rAlt">–</span><span class="s" id="rAltS"></span></div>
@@ -601,7 +654,10 @@ const SETTINGS = {
   defaultTime: '12:00',          // 24-hour clock, local time at the place
   fieldOfViewDeg: 120,           // how wide the sky view is, in degrees
   lowestAltitudeDeg: -15,        // how far below the horizon the view reaches
-  playSpeedDaysPerSecond: 20,    // speed of the Play animation
+  playSpeedDaysPerSecond: 20,    // speed of the Play button for the date (days per second)
+  dayPlayMinutesPerSecond: 60,   // speed of the Play button for the time of day (60 = 1 hour per second)
+  turnToFollowSun: true,         // start with "Turn to follow the sun" ticked
+  showSunPath: true,             // start with "Show the sun's path" ticked
   year: null,                    // null = the current year, or a year like 2027
 };
 
@@ -632,7 +688,10 @@ const state = {
   days: [],        // one entry per day of the year
   events: [],      // solstices and equinoxes
   dayIndex: 0,
-  playing: false,
+  playing: null,   // null, 'year' or 'day'
+  follow: true,    // turn the view to keep the figure-8 in sight
+  showPath: true,  // draw the sun's path through the chosen date
+  dayPath: [],     // the sun every 10 minutes through the chosen date
 };
 
 const els = {};
@@ -701,14 +760,54 @@ function zoneLabel() {
     : `${z.stdName} (${fmtOffset(z.std)})${z.hasDst ? ', all year' : ''}`;
 }
 
-// Turns "this clock time on this date, at the chosen place" into an exact moment (UTC).
-function localToUtc(year, month, day, hour, minute) {
-  if (usingDst()) {
-    const t = DateTime.fromObject({ year, month, day, hour, minute }, { zone: state.place.timeZone });
-    return { ms: t.toMillis(), offset: t.offset };
+/* ------------------------------------------------------------------
+   Work that depends only on the place and the year (not the time of day).
+   It is done once and saved, so the Time of day slider can redraw quickly.
+   ------------------------------------------------------------------ */
+const DAY_MS = 86400000;
+let yearCache = null;
+
+function prepareYear() {
+  const p = state.place, year = state.year;
+  const key = [p.lat, p.lon, p.timeZone, year].join('|');
+  if (yearCache && yearCache.key === key) return yearCache;
+
+  const zone = zoneInfo(p.timeZone, year);
+  const iana = luxon.IANAZone.create(p.timeZone);
+  const n = Math.round((Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / DAY_MS);
+  const cal = [];
+  for (let i = 0; i < n; i++) {
+    const d = new Date(Date.UTC(year, 0, 1 + i));
+    cal.push({ month: d.getUTCMonth() + 1, day: d.getUTCDate() });
   }
-  const off = state.zone.std;
-  return { ms: Date.UTC(year, month - 1, day, hour, minute) - off * 60000, offset: off };
+  // The zone's clock offset around local noon of each day, from the day before Jan 1 to the day after Dec 31
+  const offNoon = [];
+  for (let i = -1; i <= n; i++) offNoon.push(iana.offset(Date.UTC(year, 0, 1 + i, 12) - zone.std * 60000));
+
+  // The sun's position among the stars (right ascension and declination), from Astronomy Engine,
+  // once per day at 0:00 UTC. It changes slowly and smoothly, so in-between moments are filled in
+  // by straight-line blending, which is accurate to about 0.001°.
+  const t0 = Date.UTC(year, 0, 1) - 2 * DAY_MS;
+  const eq = [];
+  for (let i = 0; i < n + 5; i++) {
+    const time = Astronomy.MakeTime(new Date(t0 + i * DAY_MS));
+    const e = Astronomy.Equator(Astronomy.Body.Sun, time, state.observer, true, true);
+    eq.push({ ra: e.ra, dec: e.dec });
+  }
+  yearCache = { key, zone, cal, offNoon, t0, eq, seasons: Astronomy.Seasons(year), times: new Map() };
+  return yearCache;
+}
+
+// Turns "this clock time on day i of the year, at the chosen place" into an exact moment (UTC).
+function localMs(i, hour, minute) {
+  const c = yearCache, { month, day } = c.cal[i];
+  const wall = Date.UTC(state.year, month - 1, day, hour, minute);
+  if (!usingDst()) return { ms: wall - c.zone.std * 60000, offset: c.zone.std };
+  const off = c.offNoon[i + 1];
+  if (off === c.offNoon[i] && off === c.offNoon[i + 2]) return { ms: wall - off * 60000, offset: off };
+  // Clocks change on or next to this day: let Luxon work it out exactly
+  const t = DateTime.fromObject({ year: state.year, month, day, hour, minute }, { zone: state.place.timeZone });
+  return { ms: t.toMillis(), offset: t.offset };
 }
 
 /* ------------------------------------------------------------------
@@ -720,28 +819,39 @@ function localToUtc(year, month, day, hour, minute) {
 // 'normal' adds atmospheric refraction: the small lift near the horizon that a camera sees.
 function sunPosition(ms) {
   const time = Astronomy.MakeTime(new Date(ms));
-  const eq = Astronomy.Equator(Astronomy.Body.Sun, time, state.observer, true, true);
-  const hor = Astronomy.Horizon(time, state.observer, eq.ra, eq.dec, 'normal');
+  const c = yearCache;
+  const x = c ? (ms - c.t0) / DAY_MS : -1;
+  const i = Math.floor(x);
+  let ra, dec;
+  if (i >= 0 && i < c.eq.length - 1) {
+    const a = c.eq[i], b = c.eq[i + 1], f = x - i;
+    let dRa = b.ra - a.ra;
+    if (dRa < -12) dRa += 24;   // right ascension wraps around from 24 h to 0 h
+    ra = (a.ra + f * dRa + 24) % 24;
+    dec = a.dec + f * (b.dec - a.dec);
+  } else {
+    ({ ra, dec } = Astronomy.Equator(Astronomy.Body.Sun, time, state.observer, true, true));
+  }
+  const hor = Astronomy.Horizon(time, state.observer, ra, dec, 'normal');
   return { alt: hor.altitude, bearing: norm360(hor.azimuth) };
 }
 
 function computeYear() {
-  const year = state.year;
-  state.zone = zoneInfo(state.place.timeZone, year);
+  const c = prepareYear();
+  state.zone = c.zone;
   const [h, m] = state.time;
-  const first = DateTime.utc(year, 1, 1);
   const days = [];
-  for (let i = 0; i < first.daysInYear; i++) {
-    const d = first.plus({ days: i });
-    const { ms, offset } = localToUtc(year, d.month, d.day, h, m);
+  for (let i = 0; i < c.cal.length; i++) {
+    const { month, day } = c.cal[i];
+    const { ms, offset } = localMs(i, h, m);
     const pos = sunPosition(ms);
-    days.push({ i, month: d.month, day: d.day, ms, offset, alt: pos.alt, bearing: pos.bearing,
-      shifted: offset !== state.zone.std, event: null });
+    days.push({ i, month, day, ms, offset, alt: pos.alt, bearing: pos.bearing,
+      shifted: offset !== c.zone.std, event: null });
   }
   state.days = days;
 
   // Exact moments of the solstices and equinoxes, then the local date each falls on
-  const seasons = Astronomy.Seasons(year);
+  const seasons = c.seasons;
   const zone = displayZone();
   state.events = [
     { key: 'mar', name: 'March equinox', short: 'Equinox', ms: seasons.mar_equinox.date.getTime() },
@@ -755,6 +865,56 @@ function computeYear() {
     ev.dayIndex = day ? day.i : -1;
     if (day) day.event = ev;
   }
+}
+
+// The sun every 10 minutes through the chosen date: drawn as the dashed path,
+// and used to color the Time of day slider (dark for night, orange for twilight, blue for day).
+function computeDayPath() {
+  const path = [];
+  if (yearCache && state.days.length) {
+    for (let min = 0; min <= 1440; min += 10) {
+      const mm = Math.min(min, 1439);
+      const { ms } = localMs(state.dayIndex, Math.floor(mm / 60), mm % 60);
+      const pos = sunPosition(ms);
+      path.push({ min, alt: pos.alt, bearing: pos.bearing });
+    }
+  }
+  state.dayPath = path;
+  const stops = path.filter(p => p.min % 30 === 0)
+    .map(p => `${rgb(trackColor(p.alt))} calc(16px + (100% - 32px) * ${(p.min / 1440).toFixed(4)})`);
+  if (stops.length) els.tod.style.setProperty('--track', `linear-gradient(90deg, ${stops.join(', ')})`);
+}
+
+// Color helpers: [r, g, b] lists, blended in a straight line
+const rgb = c => `rgb(${c.map(Math.round).join(', ')})`;
+const mix = (a, b, t) => a.map((v, j) => v + (b[j] - v) * clamp(t, 0, 1));
+function blendByAlt(alt, keys) {   // keys: [{ a: altitude, ... colors }], highest altitude first
+  if (alt >= keys[0].a) return keys[0];
+  for (let j = 1; j < keys.length; j++) {
+    if (alt >= keys[j].a) {
+      const hi = keys[j - 1], lo = keys[j], t = (hi.a - alt) / (hi.a - lo.a), out = {};
+      for (const name in hi) if (name !== 'a') out[name] = mix(hi[name], lo[name], t);
+      return out;
+    }
+  }
+  return keys[keys.length - 1];
+}
+function trackColor(alt) {
+  return blendByAlt(alt, [
+    { a: 10, c: [169, 205, 245] },   // day: light blue
+    { a: 0, c: [244, 166, 98] },     // sunrise / sunset: orange
+    { a: -12, c: [38, 53, 92] },     // night: dark blue
+  ]).c;
+}
+// Sky colors for the sun's height on the chosen date: day, then sunset glow, dusk and night
+function skyFor(alt) {
+  const C = colors;
+  return blendByAlt(alt, [
+    { a: 8, top: C.skyTop, hor: C.skyHorizon, ground: C.groundTop },
+    { a: 0, top: mix(C.skyTop, C.nightTop, 0.2), hor: C.sunsetHorizon, ground: C.groundTop },
+    { a: -6, top: mix(C.skyTop, C.nightTop, 0.65), hor: mix(C.sunsetHorizon, C.nightHorizon, 0.5), ground: mix(C.groundTop, C.groundBottom, 0.35) },
+    { a: -15, top: C.nightTop, hor: C.nightHorizon, ground: mix(C.groundTop, C.groundBottom, 0.6) },
+  ]);
 }
 
 function eventBlurb(ev) {
@@ -839,9 +999,22 @@ function analyze() {
 function readColors() {
   const cs = getComputedStyle(document.documentElement);
   const v = name => cs.getPropertyValue(name).trim();
+  // Sky colors are blended for dawn and dusk, so turn them into [r, g, b] numbers.
+  // The browser does the reading, so color names like "navy" work too.
+  const scratch = document.createElement('canvas').getContext('2d');
+  const toRgb = (name, fallback) => {
+    scratch.fillStyle = fallback;
+    scratch.fillStyle = v(name) || fallback;
+    const s = scratch.fillStyle;
+    if (s[0] === '#') return [1, 3, 5].map(j => parseInt(s.slice(j, j + 2), 16));
+    return (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+  };
   colors = {
-    skyTop: v('--sky-top'), skyHorizon: v('--sky-horizon'),
-    groundTop: v('--ground-top'), groundBottom: v('--ground-bottom'),
+    skyTop: toRgb('--sky-top', '#2563b8'), skyHorizon: toRgb('--sky-horizon', '#bfe2f8'),
+    sunsetHorizon: toRgb('--sunset-horizon', '#f9b27c'),
+    nightTop: toRgb('--night-top', '#060d22'), nightHorizon: toRgb('--night-horizon', '#18294d'),
+    groundTop: toRgb('--ground-top', '#3b4b41'), groundBottom: toRgb('--ground-bottom', '#141c17'),
+    sunPath: v('--sun-path') || '#ffe7a3',
     dot: v('--dot'), dotDst: v('--dot-dst'), dotBelow: v('--dot-below'),
     season: v('--season'), sunCore: v('--sun-core'), sunMid: v('--sun-mid'), sunEdge: v('--sun-edge'),
   };
@@ -898,7 +1071,7 @@ const boxesHit = (box, list) => list.some(b => b.x0 < box.x1 && box.x0 < b.x1 &&
 
 // Places a label next to a point. It tries spots close to the point first (preferring the
 // outward side of the figure-8) and skips spots that would cover other labels or the dots.
-function placeLabel(ctx, boxes, obstacles, text, px, py, nx, ny, fs, color) {
+function placeLabel(ctx, boxes, obstacles, text, px, py, nx, ny, fs, color, optional) {
   const tw = ctx.measureText(text).width, th = fs + 2;
   const candidates = [];
   const add = (dx, dy, dist, penalty) => {
@@ -916,7 +1089,7 @@ function placeLabel(ctx, boxes, obstacles, text, px, py, nx, ny, fs, color) {
   }
   candidates.sort((a, b) => a.score - b.score);
   const pick = candidates.find(b => !boxesHit(b, boxes) && !boxesHit(b, obstacles))
-            || candidates.find(b => !boxesHit(b, boxes));
+            || (optional ? null : candidates.find(b => !boxesHit(b, boxes)));
   if (!pick) return;
   boxes.push(pick);
   // A thin pointer line when the label had to move away from its dot
@@ -986,15 +1159,17 @@ function draw(info) {
   const small = w < 520;
   const fs = small ? 11 : 12.5;
 
-  // 1. Sky and ground
+  // 1. Sky and ground, colored for the sun's height on the chosen date (day, sunset, night)
+  const selDay = state.days[state.dayIndex];
+  const sky = skyFor(selDay ? selDay.alt : 90);
   let g = ctx.createLinearGradient(0, 0, 0, yH);
-  g.addColorStop(0, colors.skyTop);
-  g.addColorStop(1, colors.skyHorizon);
+  g.addColorStop(0, rgb(sky.top));
+  g.addColorStop(1, rgb(sky.hor));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, yH);
   g = ctx.createLinearGradient(0, yH, 0, h);
-  g.addColorStop(0, colors.groundTop);
-  g.addColorStop(1, colors.groundBottom);
+  g.addColorStop(0, rgb(sky.ground));
+  g.addColorStop(1, rgb(colors.groundBottom));
   ctx.fillStyle = g;
   ctx.fillRect(0, yH, w, h - yH);
 
@@ -1042,6 +1217,47 @@ function draw(info) {
   if (h - yH > 60) {
     ctx.font = `italic ${fs - 0.5}px ${FONT}`;
     boxes.push(haloText(ctx, 'below the horizon', 8, yH + (h - yH) * 0.7, 'rgba(255, 255, 255, 0.55)', 'left'));
+  }
+
+  // 3b. The sun's path through the chosen date: a dashed line with a small mark at each hour
+  const hourMarks = [];
+  if (state.showPath && state.dayPath.length) {
+    const pp = state.dayPath.map(p => {
+      const off = signedDiff(p.bearing, facingDeg);
+      return { min: p.min, alt: p.alt, off, x: w / 2 + off * k, y: yOf(p.alt), ok: Math.abs(off) <= half + 3 && p.alt >= low - 3 };
+    });
+    const pathLine = new Path2D();
+    let prev = null;
+    for (const p of pp) {
+      if (p.ok && prev && Math.abs(p.x - prev.x) < w / 2) pathLine.lineTo(p.x, p.y);
+      else if (p.ok) pathLine.moveTo(p.x, p.y);
+      prev = p.ok ? p : null;
+    }
+    const strokePath = alpha => {
+      ctx.globalAlpha = alpha;
+      ctx.setLineDash([5, 5]);
+      ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(8, 24, 52, 0.35)'; ctx.stroke(pathLine);
+      ctx.lineWidth = 1.6; ctx.strokeStyle = colors.sunPath; ctx.stroke(pathLine);
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    };
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, yH); ctx.clip(); strokePath(0.95); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.rect(0, yH, w, h - yH); ctx.clip(); strokePath(0.35); ctx.restore();
+    // Hour marks (above the horizon and in view)
+    for (let j = 0; j < pp.length; j++) {
+      const p = pp[j];
+      if (p.min % 60 !== 0 || p.min === 1440 || p.alt < 0 || Math.abs(p.off) > half) continue;
+      ctx.fillStyle = 'rgba(8, 24, 52, 0.5)'; dot(ctx, p.x, p.y, 3.4);
+      ctx.fillStyle = colors.sunPath; dot(ctx, p.x, p.y, 2.2);
+      if ((p.min / 60) % 3 === 0) {
+        const a = pp[Math.max(0, j - 1)], b = pp[Math.min(pp.length - 1, j + 1)];
+        let nx = -(b.y - a.y), ny = b.x - a.x;
+        const len = Math.hypot(nx, ny) || 1;
+        nx /= len; ny /= len;
+        if (ny > 0) { nx = -nx; ny = -ny; }   // put the label on the upper side of the path
+        hourMarks.push({ p, nx, ny });
+      }
+    }
   }
 
   // 4. The analemma: one dot per day
@@ -1119,6 +1335,13 @@ function draw(info) {
     if (!p.vis || p.d.day !== 1) continue;
     const [nx, ny] = normalAt(p.d.i);
     placeLabel(ctx, boxes, obstacles, MONTHS[p.d.month - 1] + (small ? '' : ' 1'), p.x, p.y, nx, ny, fs, '#ffffff');
+  }
+  // Hour labels on the sun's path (every 3 hours), skipped where there is no room
+  ctx.font = `600 ${fs - 0.5}px ${FONT}`;
+  for (const m of hourMarks) {
+    const hr = m.p.min / 60;
+    const text = hr % 12 === 0 ? (hr === 12 ? 'Noon' : '12 AM') : hr < 12 ? `${hr} AM` : `${hr - 12} PM`;
+    placeLabel(ctx, boxes, obstacles, text, m.p.x, m.p.y, m.nx, m.ny, fs - 0.5, colors.sunPath, true);
   }
 
   // 7. Arrows at the edges for parts of the figure-8 (or the sun) that are out of view
@@ -1279,6 +1502,7 @@ function updateReadout() {
   const zone = displayZone();
   const date = DateTime.fromObject({ year: state.year, month: day.month, day: day.day }, { zone });
   els.rDate.textContent = date.toFormat('ccc, LLL d');
+  els.dayVal.textContent = date.toFormat('ccc, LLL d');
   els.rEvent.textContent = day.event ? `${day.event.name}${eventBlurb(day.event) ? ': ' + eventBlurb(day.event) : ''}` : '';
 
   els.rAlt.textContent = fmtDeg(Math.abs(day.alt));
@@ -1287,7 +1511,10 @@ function updateReadout() {
   els.rBear.textContent = `${fmtDeg(day.bearing)} ${POINTS16[pIdx]}`;
   els.rBearS.textContent = `toward the ${POINTS16_WORDS[pIdx]}`;
 
-  const t = sunTimes(day);
+  // Sunrise and sunset do not depend on the time of day, so they are worked out once per date
+  const timesKey = `${usingDst()}|${day.i}`;
+  let t = yearCache.times.get(timesKey);
+  if (!t) { t = sunTimes(day); yearCache.times.set(timesKey, t); }
   const why = t.polar === 'up' ? 'Sun up all day (midnight sun)' : 'Sun down all day (polar night)';
   const showTime = (ms, valueEl, noteEl) => {
     if (isFinite(ms)) {
@@ -1332,10 +1559,35 @@ function recompute() {
   state.dayIndex = clamp(state.dayIndex, 0, state.days.length - 1);
   els.slider.max = String(state.days.length - 1);
   els.slider.value = String(state.dayIndex);
+  computeDayPath();
   buildTicks();
   updateDstUi();
   renderPlaceInfo();
+  followSun();
   render();
+}
+
+// With "Turn to follow the sun" ticked, face whichever direction shows (nearly) the most of the
+// figure-8, picking the one closest to its middle so it sits near the center of the view
+function followSun() {
+  if (!state.follow || !state.days.length) return;
+  const info = analyze();
+  const max = info.counts[info.best];
+  if (!max) return;   // night: nothing above the horizon, so keep facing the same way
+  const middle = norm360(FACINGS[state.facing] + info.meanOff);
+  const best = Object.keys(FACINGS)
+    .filter(key => info.counts[key] >= max * 0.97)
+    .sort((a, b) => Math.abs(signedDiff(FACINGS[a], middle)) - Math.abs(signedDiff(FACINGS[b], middle)))[0];
+  if (best !== state.facing) {
+    state.facing = best;
+    updateFacingButtons();
+  }
+}
+
+function setFollow(on) {
+  state.follow = on;
+  els.follow.checked = on;
+  if (on) { followSun(); render(); }
 }
 
 function setPlace(place) {
@@ -1364,17 +1616,40 @@ function updateFacingButtons() {
   els.rose.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dir === state.facing)));
 }
 
-function setTime(t) {
+// fromSlider: the Time of day slider is being dragged, so leave its position alone
+function setTime(t, fromSlider) {
   state.time = t;
   els.time.value = hhmm(t);
-  recompute();
+  syncTimeUi(fromSlider);
+  computeYear();
+  followSun();
+  render();
+}
+
+function syncTimeUi(fromSlider) {
+  const mins = state.time[0] * 60 + state.time[1];
+  if (!fromSlider) els.tod.value = String(mins);
+  els.todVal.textContent = prettyTime(state.time);
+  els.tod.setAttribute('aria-valuetext', prettyTime(state.time));
 }
 
 function setDay(i) {
   state.dayIndex = i;
   els.slider.value = String(i);
+  computeDayPath();
   draw();
   updateReadout();
+}
+
+function buildTodTicks() {
+  const hours = view.w < 520 ? [0, 6, 12, 18, 24] : [0, 3, 6, 9, 12, 15, 18, 21, 24];
+  els.todTicks.innerHTML = '';
+  for (const hr of hours) {
+    const s = document.createElement('span');
+    s.textContent = hr % 24 === 0 ? '12 AM' : hr === 12 ? 'Noon' : hr < 12 ? `${hr} AM` : `${hr - 12} PM`;
+    s.style.left = `calc(16px + (100% - 32px) * ${hr / 24})`;
+    els.todTicks.appendChild(s);
+  }
 }
 
 function todayIndex() {
@@ -1382,28 +1657,53 @@ function todayIndex() {
   return now.year === state.year ? now.ordinal - 1 : 0;
 }
 
-/* Play / pause animation */
-let lastFrame = 0, carry = 0;
-function frame(t) {
-  if (!state.playing) return;
-  if (lastFrame) carry += (t - lastFrame) / 1000 * SETTINGS.playSpeedDaysPerSecond;
+/* Play / pause animations: 'year' moves the date, 'day' moves the clock */
+const PLAY_ICON = '<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>';
+const PAUSE_ICON = '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/>';
+let lastFrame = 0, carry = 0, playToken = 0;
+
+function frame(t, token) {
+  if (token !== playToken || !state.playing) return;
+  const dt = lastFrame ? Math.min(0.1, (t - lastFrame) / 1000) : 0;
   lastFrame = t;
-  if (carry >= 1) {
-    const step = Math.floor(carry);
-    carry -= step;
-    setDay((state.dayIndex + step) % state.days.length);
+  if (state.playing === 'year') {
+    carry += dt * SETTINGS.playSpeedDaysPerSecond;
+    if (carry >= 1) {
+      const step = Math.floor(carry);
+      carry -= step;
+      setDay((state.dayIndex + step) % state.days.length);
+    }
+  } else {
+    // Speed through the hours when every dot is far below the horizon (nothing to see)
+    const dark = state.days.every(d => d.alt < SETTINGS.lowestAltitudeDeg);
+    els.todNote.textContent = dark ? 'Night: speeding up' : '';
+    carry += dt * SETTINGS.dayPlayMinutesPerSecond * (dark ? 4 : 1);
+    if (carry >= 1) {
+      const step = Math.floor(carry);
+      carry -= step;
+      const mins = (state.time[0] * 60 + state.time[1] + step) % 1440;
+      setTime([Math.floor(mins / 60), mins % 60]);
+    }
   }
-  requestAnimationFrame(frame);
+  requestAnimationFrame(t2 => frame(t2, token));
 }
-function setPlaying(on) {
-  state.playing = on;
+
+function setPlaying(kind) {
+  state.playing = kind || null;
   lastFrame = 0; carry = 0;
-  els.play.setAttribute('aria-pressed', String(on));
-  els.play.setAttribute('aria-label', on ? 'Pause' : 'Play through the year');
-  els.playIcon.innerHTML = on
-    ? '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/>'
-    : '<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>';
-  if (on) requestAnimationFrame(frame);
+  const token = ++playToken;
+  const buttons = [
+    [els.play, els.playIcon, 'year', 'Play through the year'],
+    [els.playDay, els.playDayIcon, 'day', 'Play through the day'],
+  ];
+  for (const [btn, icon, k, label] of buttons) {
+    const on = state.playing === k;
+    btn.setAttribute('aria-pressed', String(on));
+    btn.setAttribute('aria-label', on ? 'Pause' : label);
+    icon.innerHTML = on ? PAUSE_ICON : PLAY_ICON;
+  }
+  els.todNote.textContent = '';
+  if (state.playing) requestAnimationFrame(t => frame(t, token));
 }
 
 /* ------------------------------------------------------------------
@@ -1642,7 +1942,8 @@ function init() {
    'tzList', 'mGo', 'status', 'results', 'attrib', 'pName', 'pCoords', 'pTz', 'time', 'rose', 'dst', 'dstText',
    'dstNote', 'skyTitle', 'skySub', 'skyWrap', 'viewMsg', 'viewText', 'viewBtn', 'belowMsg', 'legendDst', 'play',
    'playIcon', 'ticks', 'todayBtn', 'rDate', 'rEvent', 'rAlt', 'rAltS', 'rBear', 'rBearS', 'rRise', 'rRiseS',
-   'rSet', 'rSetS', 'rFoot'].forEach(id => { els[id] = document.getElementById(id); });
+   'rSet', 'rSetS', 'rFoot', 'tod', 'todVal', 'todNote', 'todTicks', 'playDay', 'playDayIcon', 'nowBtn',
+   'follow', 'showPath', 'dayVal', 'legendPath'].forEach(id => { els[id] = document.getElementById(id); });
   els.canvas = document.getElementById('sky');
   els.slider = document.getElementById('day');
 
@@ -1657,6 +1958,10 @@ function init() {
   state.year = SETTINGS.year || new Date().getFullYear();
   state.time = parseTime(SETTINGS.defaultTime) || [12, 0];
   els.time.value = hhmm(state.time);
+  state.follow = els.follow.checked = !!SETTINGS.turnToFollowSun;
+  state.showPath = els.showPath.checked = !!SETTINGS.showSunPath;
+  els.legendPath.hidden = !state.showPath;
+  syncTimeUi();
 
   // Wire up the controls
   els.helpBtn.addEventListener('click', () => {
@@ -1681,11 +1986,31 @@ function init() {
     if (t) setTime(t);
   });
   document.querySelectorAll('[data-time]').forEach(b => b.addEventListener('click', () => setTime(parseTime(b.dataset.time))));
-  els.rose.querySelectorAll('button').forEach(b => b.addEventListener('click', () => setFacing(b.dataset.dir)));
+  els.rose.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    if (state.follow) setFollow(false);   // you picked a direction, so stop turning automatically
+    setFacing(b.dataset.dir);
+  }));
   els.dst.addEventListener('change', () => { state.dst = els.dst.checked; recompute(); });
   els.slider.addEventListener('input', () => setDay(+els.slider.value));
-  els.play.addEventListener('click', () => setPlaying(!state.playing));
+  els.play.addEventListener('click', () => setPlaying(state.playing === 'year' ? null : 'year'));
   els.todayBtn.addEventListener('click', () => setDay(todayIndex()));
+  // Time of day slider (in minutes after midnight; the far right end means 11:59 PM)
+  els.tod.addEventListener('input', () => {
+    const v = Math.min(+els.tod.value, 1439);
+    setTime([Math.floor(v / 60), v % 60], true);
+  });
+  els.playDay.addEventListener('click', () => setPlaying(state.playing === 'day' ? null : 'day'));
+  els.nowBtn.addEventListener('click', () => {
+    setDay(todayIndex());
+    const now = DateTime.now().setZone(displayZone());
+    setTime([now.hour, now.minute]);
+  });
+  els.follow.addEventListener('change', () => setFollow(els.follow.checked));
+  els.showPath.addEventListener('change', () => {
+    state.showPath = els.showPath.checked;
+    els.legendPath.hidden = !state.showPath;
+    draw();
+  });
 
   // Redraw when the window size changes
   let resizeQueued = false;
@@ -1696,7 +2021,7 @@ function init() {
       resizeQueued = false;
       const before = view.w;
       resizeCanvas();
-      if ((before < 520) !== (view.w < 520)) buildTicks();
+      if ((before < 520) !== (view.w < 520)) { buildTicks(); buildTodTicks(); }
       draw();
     });
   };
@@ -1709,6 +2034,7 @@ function init() {
 
   readColors();
   resizeCanvas();
+  buildTodTicks();
   setPlace(SETTINGS.defaultPlace);
   setDay(todayIndex());
 }
